@@ -5,8 +5,8 @@ Forretningssystem til små virksomheder. Dette repository er et selvstændigt pr
 ## Kør lokalt
 
 ```bash
-git clone https://github.com/hrstig123-bit/Wokr.git
-cd Wokr
+git clone https://github.com/hrstig123-bit/BookingSystem.git
+cd BookingSystem
 npm install
 ```
 
