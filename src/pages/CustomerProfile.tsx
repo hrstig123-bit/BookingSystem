@@ -1,0 +1,112 @@
+import { Link, Navigate, useParams } from 'react-router-dom'
+import {
+  displayStaffName,
+  getConversationByCustomer,
+  getCustomer,
+  getCustomerAppointments,
+  getCustomerLastVisitDate,
+  getService,
+} from '../data/selectors'
+import { formatCurrencyDkk, formatShortDateDa } from '../lib/dates'
+import { formatAppointmentStatus } from '../lib/status'
+import { useWorkspace } from '../store/WorkspaceProvider'
+
+export function CustomerProfilePage() {
+  const { customerId } = useParams()
+  const { data } = useWorkspace()
+  const customer = customerId ? getCustomer(data, customerId) : undefined
+
+  if (!customer) {
+    return <Navigate to="/kunder" replace />
+  }
+
+  const history = getCustomerAppointments(data, customer.id)
+  const conversation = getConversationByCustomer(data, customer.id)
+
+  return (
+    <div className="stack">
+      <header className="page-header">
+        <p className="eyebrow">
+          <Link to="/kunder" className="text-link">
+            Kunder
+          </Link>
+        </p>
+        <h1>{customer.name}</h1>
+      </header>
+
+      <section className="panel">
+        <div className="panel__header">
+          <h2>Profil</h2>
+          {conversation ? (
+            <Link to={`/beskeder/${conversation.id}`} className="text-link">
+              Se samtale
+            </Link>
+          ) : null}
+        </div>
+        <dl className="details">
+          <div>
+            <dt>Telefon</dt>
+            <dd>{customer.phone}</dd>
+          </div>
+          <div>
+            <dt>E-mail</dt>
+            <dd>{customer.email}</dd>
+          </div>
+          <div>
+            <dt>Kunde siden</dt>
+            <dd>{customer.customerSince}</dd>
+          </div>
+          <div>
+            <dt>Foretrukken medarbejder</dt>
+            <dd>{displayStaffName(data, customer.preferredStaff)}</dd>
+          </div>
+          <div>
+            <dt>Sidste besøg</dt>
+            <dd>{formatShortDateDa(getCustomerLastVisitDate(data, customer))}</dd>
+          </div>
+          {customer.notes ? (
+            <div>
+              <dt>Note</dt>
+              <dd>{customer.notes}</dd>
+            </div>
+          ) : null}
+        </dl>
+      </section>
+
+      <section className="panel">
+        <div className="panel__header">
+          <h2>Aftalehistorik</h2>
+        </div>
+        {history.length === 0 ? (
+          <p className="empty-panel">Ingen aftaler endnu.</p>
+        ) : (
+          <ul className="list">
+            {history.map((appointment) => {
+              const service = getService(data, appointment.serviceId)
+
+              return (
+                <li key={appointment.id}>
+                  <Link to={`/kalender/${appointment.id}`} className="list-row">
+                    <span className="list-row__time">{formatShortDateDa(appointment.date)}</span>
+                    <div className="list-row__body">
+                      <p className="list-row__title">
+                        {appointment.time} · {service?.name ?? 'Ydelse'}
+                      </p>
+                      <p className="list-row__meta">
+                        {displayStaffName(data, appointment.staffName)} ·{' '}
+                        {formatAppointmentStatus(appointment.status)}
+                      </p>
+                    </div>
+                    <span className="list-row__value">
+                      {service ? formatCurrencyDkk(service.priceDkk) : '—'}
+                    </span>
+                  </Link>
+                </li>
+              )
+            })}
+          </ul>
+        )}
+      </section>
+    </div>
+  )
+}
