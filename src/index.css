@@ -835,6 +835,14 @@ p.muted {
   height: 14px;
 }
 
+.danger-zone {
+  display: flex;
+  justify-content: flex-start;
+  padding: 12px 16px 0;
+  border-top: 1px solid var(--line);
+  margin: 0 8px;
+}
+
 .copy-row {
   display: flex;
   gap: 8px;

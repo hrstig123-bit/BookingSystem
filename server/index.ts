@@ -302,6 +302,12 @@ api.patch('/customers/:id', async (req, res) => {
   res.json({ ok: true })
 })
 
+api.delete('/customers/:id', async (req, res) => {
+  const db = await getDb()
+  await db.query('delete from customers where id = $1 and business_id = $2', [req.params.id, businessOf(req)])
+  res.json({ ok: true })
+})
+
 api.post('/appointments', async (req, res) => {
   const body = req.body ?? {}
   const db = await getDb()

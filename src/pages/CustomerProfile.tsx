@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, Navigate, useParams } from 'react-router-dom'
+import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import { CustomerForm } from '../components/CustomerForm'
 import { Modal, ModalHeader } from '../components/Modal'
 import {
@@ -16,7 +16,8 @@ import { useWorkspace } from '../store/WorkspaceProvider'
 
 export function CustomerProfilePage() {
   const { customerId } = useParams()
-  const { data, updateCustomer } = useWorkspace()
+  const { data, updateCustomer, deleteCustomer } = useWorkspace()
+  const navigate = useNavigate()
   const [editing, setEditing] = useState(false)
   const customer = customerId ? getCustomer(data, customerId) : undefined
 
@@ -69,6 +70,25 @@ export function CustomerProfilePage() {
                 setEditing(false)
               }}
             />
+            <div className="danger-zone">
+              <button
+                type="button"
+                className="ghost-button ghost-button--danger"
+                onClick={() => {
+                  const count = history.length
+                  const warning =
+                    count > 0
+                      ? `Slet ${customer.name}? Kundens ${count} ${count === 1 ? 'aftale' : 'aftaler'} slettes også. Det kan ikke fortrydes.`
+                      : `Slet ${customer.name}? Det kan ikke fortrydes.`
+                  if (window.confirm(warning)) {
+                    deleteCustomer(customer.id)
+                    navigate('/kunder', { replace: true })
+                  }
+                }}
+              >
+                Slet kunde
+              </button>
+            </div>
           </Modal>
         ) : null}
         <dl className="details">

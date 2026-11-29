@@ -36,6 +36,7 @@ type WorkspaceContextValue = {
   deleteStaff: (id: string) => void
   addCustomer: (input: NewCustomer) => string
   updateCustomer: (id: string, patch: Partial<NewCustomer>) => void
+  deleteCustomer: (id: string) => void
   addAppointment: (input: NewAppointment) => string
   updateBusiness: (patch: Partial<Business>) => void
   updateOpeningHours: (next: OpeningHours[]) => void
@@ -209,6 +210,21 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
           ),
         }))
         save(() => api.patch(`/api/customers/${id}`, patch))
+      },
+      deleteCustomer(id) {
+        update((current) => {
+          const conversationIds = new Set(
+            current.conversations.filter((item) => item.customerId === id).map((item) => item.id),
+          )
+          return {
+            ...current,
+            customers: current.customers.filter((customer) => customer.id !== id),
+            appointments: current.appointments.filter((appointment) => appointment.customerId !== id),
+            conversations: current.conversations.filter((item) => !conversationIds.has(item.id)),
+            messages: current.messages.filter((message) => !conversationIds.has(message.conversationId)),
+          }
+        })
+        save(() => api.delete(`/api/customers/${id}`))
       },
       addAppointment(input) {
         const appointment: Appointment = {
