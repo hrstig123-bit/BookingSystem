@@ -1,4 +1,5 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { BookingPage } from './booking/BookingPage'
 import { AppLayout } from './components/layout/AppLayout'
 import { CalendarPage } from './pages/Calendar'
 import { CustomerProfilePage } from './pages/CustomerProfile'
@@ -11,6 +12,8 @@ export default function App() {
   return (
     <BrowserRouter>
       <Routes>
+        {/* Offentlig booking-side for kunder – uden login og uden ejer-menuen */}
+        <Route path="book/:slug" element={<BookingPage />} />
         <Route element={<AppLayout />}>
           <Route index element={<DashboardPage />} />
           <Route path="kalender" element={<CalendarPage />} />
