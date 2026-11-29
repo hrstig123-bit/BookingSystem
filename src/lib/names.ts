@@ -138,58 +138,6 @@ export function filterCustomers(customers: Customer[], query: string): Customer[
   })
 }
 
-function normalizeName(name: string): string {
-  return name.toLowerCase().replace(/\s+/g, ' ').trim()
-}
-
-/** Antal bogstaver der skal ændres for at gå fra a til b. */
-function editDistance(a: string, b: string): number {
-  const previous = Array.from({ length: b.length + 1 }, (_, index) => index)
-  for (let i = 1; i <= a.length; i += 1) {
-    let diagonal = previous[0]
-    previous[0] = i
-    for (let j = 1; j <= b.length; j += 1) {
-      const above = previous[j]
-      previous[j] = Math.min(
-        previous[j] + 1,
-        previous[j - 1] + 1,
-        diagonal + (a[i - 1] === b[j - 1] ? 0 : 1),
-      )
-      diagonal = above
-    }
-  }
-  return previous[b.length]
-}
-
-function phoneKey(phone: string): string {
-  return phone.replace(/\D/g, '').slice(-8)
-}
-
-/**
- * Kunder der sandsynligvis er den samme person: samme telefon/mail,
- * eller næsten samme navn (fx "Peter Bo", "peter bo", "Prter Bo").
- */
-export function findPossibleDuplicates(customer: Customer, customers: Customer[]): Customer[] {
-  const name = normalizeName(customer.name)
-  const phone = phoneKey(customer.phone)
-  const email = customer.email.trim().toLowerCase()
-
-  return customers.filter((other) => {
-    if (other.id === customer.id) {
-      return false
-    }
-    if (phone.length === 8 && phoneKey(other.phone) === phone) {
-      return true
-    }
-    if (email && other.email.trim().toLowerCase() === email) {
-      return true
-    }
-    const otherName = normalizeName(other.name)
-    const allowed = Math.min(name.length, otherName.length) <= 4 ? 1 : 2
-    return editDistance(name, otherName) <= allowed
-  })
-}
-
 /** "peter bo" og "PETER BO" bliver til "Peter Bo". Navne med blandede store/små bogstaver røres ikke. */
 export function tidyName(value: string): string {
   return value
