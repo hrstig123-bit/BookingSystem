@@ -5,9 +5,25 @@ import { CustomerProfilePage } from './pages/CustomerProfile'
 import { CustomersPage } from './pages/Customers'
 import { DashboardPage } from './pages/Dashboard'
 import { MessagesPage } from './pages/Messages'
+import { LoginPage, StatusScreen } from './pages/Login'
 import { SettingsPage } from './pages/Settings'
+import { useSession } from './store/WorkspaceProvider'
 
 export default function App() {
+  const { state, reload } = useSession()
+
+  if (state.status === 'loading') {
+    return <StatusScreen message="Indlæser…" />
+  }
+
+  if (state.status === 'signed-out') {
+    return <LoginPage />
+  }
+
+  if (state.status === 'error') {
+    return <StatusScreen message={state.message} onRetry={() => void reload()} />
+  }
+
   return (
     <BrowserRouter>
       <Routes>

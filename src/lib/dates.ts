@@ -51,6 +51,10 @@ export function formatLongDateDa(date: Date): string {
 }
 
 export function formatShortDateDa(isoDate: string): string {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) {
+    return '—'
+  }
+
   return new Intl.DateTimeFormat('da-DK', {
     day: 'numeric',
     month: 'short',

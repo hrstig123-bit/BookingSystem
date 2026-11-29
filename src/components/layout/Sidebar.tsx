@@ -1,4 +1,5 @@
 import { NavLink } from 'react-router-dom'
+import { useWorkspace } from '../../store/WorkspaceProvider'
 
 const navItems = [
   { to: '/', label: 'Oversigt', end: true },
@@ -14,6 +15,8 @@ type SidebarProps = {
 }
 
 export function Sidebar({ open, onNavigate }: SidebarProps) {
+  const { logout } = useWorkspace()
+
   return (
     <aside className={`sidebar ${open ? 'sidebar--open' : ''}`}>
       <div className="sidebar__brand">
@@ -36,6 +39,10 @@ export function Sidebar({ open, onNavigate }: SidebarProps) {
           </NavLink>
         ))}
       </nav>
+
+      <button type="button" className="sidebar__logout" onClick={() => void logout()}>
+        Log ud
+      </button>
     </aside>
   )
 }

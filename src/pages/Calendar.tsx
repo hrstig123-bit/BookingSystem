@@ -6,7 +6,6 @@ import {
   useRef,
   useState,
   type FormEvent,
-  type ReactNode,
 } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import {
@@ -33,6 +32,8 @@ import {
   timeToMinutes,
   toIsoDate,
 } from '../lib/dates'
+import { CustomerFields, EMPTY_CUSTOMER } from '../components/CustomerForm'
+import { Modal, ModalHeader } from '../components/Modal'
 import { formatHourLabel, getVisibleHourRange } from '../lib/hours'
 import { firstName } from '../lib/names'
 import {
@@ -44,9 +45,10 @@ import {
   type Span,
 } from '../lib/schedule'
 import { formatAppointmentStatus } from '../lib/status'
-import { useWorkspace } from '../store/WorkspaceProvider'
+import { useWorkspace, type NewCustomer } from '../store/WorkspaceProvider'
 import type { Appointment, OpeningHours } from '../types'
 
+const NEW_CUSTOMER = '__new__'
 const MIN_HOUR_HEIGHT = 44
 const MAX_HOUR_HEIGHT = 120
 const BOTTOM_GAP = 36
@@ -89,41 +91,6 @@ function closedBands(hours: OpeningHours | undefined, range: HourRange) {
 
 function weekdayIndex(isoDate: string): number {
   return (parseIsoDate(isoDate).getDay() + 6) % 7
-}
-
-function Modal({
-  label,
-  onClose,
-  children,
-}: {
-  label: string
-  onClose: () => void
-  children: ReactNode
-}) {
-  useEffect(() => {
-    function onKey(event: KeyboardEvent) {
-      if (event.key === 'Escape') {
-        onClose()
-      }
-    }
-
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
-
-  return (
-    <div className="modal-backdrop" onClick={onClose}>
-      <section
-        className="panel modal"
-        role="dialog"
-        aria-modal="true"
-        aria-label={label}
-        onClick={(event) => event.stopPropagation()}
-      >
-        {children}
-      </section>
-    </div>
-  )
 }
 
 function CheckIcon() {
@@ -209,6 +176,7 @@ export function CalendarPage() {
   const selected = appointmentId ? getAppointment(data, appointmentId) : undefined
   const pending = getPendingAppointments(data)
   const [showTimeOffForm, setShowTimeOffForm] = useState(false)
+  const [newAppointment, setNewAppointment] = useState<{ date: string; time: string } | null>(null)
   const [hourHeight, setHourHeight] = useState(64)
   const scrollRef = useRef<HTMLDivElement>(null)
   const hourCount = getVisibleHourRange(data.openingHours).hours.length
@@ -296,12 +264,20 @@ export function CalendarPage() {
           >
             Næste uge
           </button>
+          <button type="button" className="ghost-button" onClick={() => setShowTimeOffForm(true)}>
+            Tilføj fri
+          </button>
           <button
             type="button"
             className="primary-button"
-            onClick={() => setShowTimeOffForm(true)}
+            onClick={() =>
+              setNewAppointment({
+                date: today >= weekFirst && today <= weekLast ? today : weekFirst,
+                time: '10:00',
+              })
+            }
           >
-            Tilføj fri
+            Ny aftale
           </button>
         </div>
       </header>
@@ -311,6 +287,19 @@ export function CalendarPage() {
           defaultDate={today >= weekFirst && today <= weekLast ? today : weekFirst}
           onDone={(date) => {
             setShowTimeOffForm(false)
+            if (date) {
+              setWeekStart(startOfWeek(parseIsoDate(date)))
+            }
+          }}
+        />
+      ) : null}
+
+      {newAppointment ? (
+        <NewAppointmentModal
+          defaultDate={newAppointment.date}
+          defaultTime={newAppointment.time}
+          onDone={(date) => {
+            setNewAppointment(null)
             if (date) {
               setWeekStart(startOfWeek(parseIsoDate(date)))
             }
@@ -374,7 +363,23 @@ export function CalendarPage() {
               ])
 
               return (
-                <div key={iso} className={`week-day${isClosed ? ' week-day--closed' : ''}`}>
+                <div
+                  key={iso}
+                  className={`week-day${isClosed ? ' week-day--closed' : ''}`}
+                  title="Klik for at booke en tid"
+                  onClick={(event) => {
+                    const target = event.target as HTMLElement
+                    if (target.closest('.appt-block, .off-block')) {
+                      return
+                    }
+                    const offset = event.clientY - event.currentTarget.getBoundingClientRect().top
+                    const interval = data.business.bookingIntervalMinutes || 15
+                    const minutes =
+                      range.startMinutes +
+                      Math.floor(((offset / hourHeight) * 60) / interval) * interval
+                    setNewAppointment({ date: iso, time: addMinutesToTime('00:00', minutes) })
+                  }}
+                >
                   {range.hours.map((hour) => (
                     <div key={hour} className="week-day__line" />
                   ))}
@@ -695,6 +700,151 @@ function AppointmentEditForm({
         </button>
       </div>
     </form>
+  )
+}
+
+function NewAppointmentModal({
+  defaultDate,
+  defaultTime,
+  onDone,
+}: {
+  defaultDate: string
+  defaultTime: string
+  onDone: (date?: string) => void
+}) {
+  const { data, addCustomer, addAppointment } = useWorkspace()
+  const customers = useMemo(
+    () => [...data.customers].sort((a, b) => a.name.localeCompare(b.name, 'da')),
+    [data.customers],
+  )
+  const [customerId, setCustomerId] = useState(customers.length > 0 ? '' : NEW_CUSTOMER)
+  const [newCustomer, setNewCustomer] = useState<NewCustomer>(EMPTY_CUSTOMER)
+  const [serviceId, setServiceId] = useState(data.services[0]?.id ?? '')
+  const [staffName, setStaffName] = useState(data.staff[0] ? firstName(data.staff[0].name) : '')
+  const [date, setDate] = useState(defaultDate)
+  const [time, setTime] = useState(defaultTime)
+  const [notes, setNotes] = useState('')
+  const close = useCallback(() => onDone(), [onDone])
+
+  if (data.services.length === 0 || data.staff.length === 0) {
+    return (
+      <Modal label="Ny aftale" onClose={close}>
+        <ModalHeader title="Ny aftale" onClose={close} />
+        <div className="edit-form">
+          <p>
+            Før du kan booke, skal du tilføje{' '}
+            {data.services.length === 0 ? 'mindst én ydelse' : 'mindst én medarbejder'} under
+            Indstillinger.
+          </p>
+          <div className="form-actions">
+            <Link to="/indstillinger" className="primary-button button-link">
+              Gå til indstillinger
+            </Link>
+          </div>
+        </div>
+      </Modal>
+    )
+  }
+
+  const isNew = customerId === NEW_CUSTOMER
+  const ready =
+    (isNew ? newCustomer.name.trim() !== '' : customerId !== '') && serviceId && staffName && date && time
+  const conflicts =
+    date && time ? findConflicts(data, { id: '', date, time, serviceId, staffName }) : []
+  const step = data.business.bookingIntervalMinutes * 60
+
+  function handleSubmit(event: FormEvent) {
+    event.preventDefault()
+    if (!ready) {
+      return
+    }
+
+    const id = isNew ? addCustomer(newCustomer) : customerId
+    addAppointment({ customerId: id, serviceId, staffName, date, time, notes })
+    onDone(date)
+  }
+
+  return (
+    <Modal label="Ny aftale" onClose={close}>
+      <ModalHeader title="Ny aftale" onClose={close} />
+      <form className="edit-form" onSubmit={handleSubmit}>
+        <label className="field">
+          Kunde
+          <select value={customerId} onChange={(event) => setCustomerId(event.target.value)} required>
+            {customers.length > 0 ? (
+              <option value="" disabled>
+                Vælg kunde
+              </option>
+            ) : null}
+            <option value={NEW_CUSTOMER}>+ Ny kunde</option>
+            {customers.map((customer) => (
+              <option key={customer.id} value={customer.id}>
+                {customer.name}
+                {customer.phone ? ` · ${customer.phone}` : ''}
+              </option>
+            ))}
+          </select>
+        </label>
+        {isNew ? (
+          <div className="nested-fields">
+            <CustomerFields value={newCustomer} onChange={setNewCustomer} />
+          </div>
+        ) : null}
+        <div className="field-row">
+          <label className="field">
+            Ydelse
+            <select value={serviceId} onChange={(event) => setServiceId(event.target.value)}>
+              {data.services.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.name} · {formatDuration(item.durationMinutes)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="field">
+            Medarbejder
+            <select value={staffName} onChange={(event) => setStaffName(event.target.value)}>
+              {data.staff.map((member) => (
+                <option key={member.id} value={firstName(member.name)}>
+                  {member.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+        <div className="field-row">
+          <label className="field">
+            Dato
+            <input type="date" value={date} onChange={(event) => setDate(event.target.value)} required />
+          </label>
+          <label className="field">
+            Tidspunkt
+            <input
+              type="time"
+              value={time}
+              step={step}
+              onChange={(event) => setTime(event.target.value)}
+              required
+            />
+          </label>
+        </div>
+        <label className="field">
+          Note til aftalen (valgfri)
+          <textarea rows={2} value={notes} onChange={(event) => setNotes(event.target.value)} />
+        </label>
+        {conflicts.length > 0 ? (
+          <p className="conflict-note">Overlapper med {conflicts.join(', ')}</p>
+        ) : null}
+        <div className="form-actions">
+          <button type="button" className="ghost-button" onClick={close}>
+            Annuller
+          </button>
+          <button type="submit" className="primary-button" disabled={!ready}>
+            Book aftale
+          </button>
+        </div>
+      </form>
+    </Modal>
   )
 }
 

@@ -2,11 +2,10 @@ import { useId, useState, type FormEvent } from 'react'
 import { formatCurrencyDkk, formatDuration } from '../lib/dates'
 import { formatOpeningHours } from '../lib/hours'
 import { useWorkspace } from '../store/WorkspaceProvider'
-import type { OpeningHours, Service } from '../types'
+import { ApiError } from '../lib/api'
+import type { OpeningHours, Service, StaffMember } from '../types'
 
 export function SettingsPage() {
-  const { data } = useWorkspace()
-
   return (
     <div className="stack">
       <header className="page-header">
@@ -18,47 +17,227 @@ export function SettingsPage() {
       <ContactSection />
       <HoursSection />
       <ServicesSection />
-
-      <section className="panel">
-        <div className="panel__header">
-          <h2>Medarbejdere</h2>
-        </div>
-        <ul className="list">
-          {data.staff.map((member) => (
-            <li key={member.id} className="list-row">
-              <div className="list-row__body">
-                <p className="list-row__title">{member.name}</p>
-                <p className="list-row__meta">{member.role}</p>
-              </div>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      <section className="panel">
-        <div className="panel__header">
-          <h2>Booking og påmindelser</h2>
-        </div>
-        <dl className="details">
-          <div>
-            <dt>Tidsinterval</dt>
-            <dd>{data.business.bookingIntervalMinutes} minutter</dd>
-          </div>
-          <div>
-            <dt>Påmindelse</dt>
-            <dd>SMS {data.business.reminderHours} timer før aftalen</dd>
-          </div>
-          <div>
-            <dt>Online booking</dt>
-            <dd>Slået til</dd>
-          </div>
-          <div>
-            <dt>Aflysning</dt>
-            <dd>Senest 12 timer før</dd>
-          </div>
-        </dl>
-      </section>
+      <StaffSection />
+      <BookingSection />
+      <PasswordSection />
     </div>
+  )
+}
+
+function StaffSection() {
+  const { data, addStaff, updateStaff, deleteStaff } = useWorkspace()
+  const [adding, setAdding] = useState(false)
+  const [editingId, setEditingId] = useState<string | null>(null)
+
+  return (
+    <section className="panel">
+      <div className="panel__header">
+        <h2>Medarbejdere</h2>
+        <button type="button" className="text-link text-link--button" onClick={() => setAdding(true)}>
+          Tilføj medarbejder
+        </button>
+      </div>
+
+      <ul className="list">
+        {data.staff.map((member) => (
+          <li key={member.id}>
+            {editingId === member.id ? (
+              <StaffEditor
+                member={member}
+                onCancel={() => setEditingId(null)}
+                onSave={(next) => {
+                  updateStaff(member.id, next)
+                  setEditingId(null)
+                }}
+              />
+            ) : (
+              <div className="list-row">
+                <div className="list-row__body">
+                  <p className="list-row__title">{member.name}</p>
+                  {member.role ? <p className="list-row__meta">{member.role}</p> : null}
+                </div>
+                <div className="row-actions">
+                  <button
+                    type="button"
+                    className="text-link text-link--button"
+                    onClick={() => setEditingId(member.id)}
+                  >
+                    Rediger
+                  </button>
+                  {data.staff.length > 1 ? (
+                    <button
+                      type="button"
+                      className="text-link text-link--button"
+                      onClick={() => {
+                        if (window.confirm(`Fjern ${member.name}?`)) {
+                          deleteStaff(member.id)
+                        }
+                      }}
+                    >
+                      Fjern
+                    </button>
+                  ) : null}
+                </div>
+              </div>
+            )}
+          </li>
+        ))}
+      </ul>
+
+      {adding ? (
+        <StaffEditor
+          onCancel={() => setAdding(false)}
+          onSave={(next) => {
+            addStaff(next)
+            setAdding(false)
+          }}
+        />
+      ) : null}
+    </section>
+  )
+}
+
+function StaffEditor({
+  member,
+  onSave,
+  onCancel,
+}: {
+  member?: StaffMember
+  onSave: (input: Omit<StaffMember, 'id'>) => void
+  onCancel: () => void
+}) {
+  const [name, setName] = useState(member?.name ?? '')
+  const [role, setRole] = useState(member?.role ?? '')
+
+  function save(event: FormEvent) {
+    event.preventDefault()
+    if (!name.trim()) {
+      return
+    }
+    onSave({ name: name.trim(), role: role.trim() })
+  }
+
+  return (
+    <form className="edit-form edit-form--nested" onSubmit={save}>
+      <div className="field-row">
+        <Field label="Navn" value={name} onChange={setName} placeholder="Fx Sofie Hansen" />
+        <Field label="Rolle (valgfri)" value={role} onChange={setRole} placeholder="Fx Frisør" />
+      </div>
+      <FormActions onCancel={onCancel} saveLabel={member ? 'Gem' : 'Tilføj'} />
+    </form>
+  )
+}
+
+function BookingSection() {
+  const { data } = useWorkspace()
+  const [copied, setCopied] = useState(false)
+  const link = `${window.location.origin}/book/${data.business.slug}`
+
+  return (
+    <section className="panel">
+      <div className="panel__header">
+        <h2>Din bookingside</h2>
+      </div>
+      <div className="edit-form">
+        <p className="muted">Her kan dine kunder selv booke en tid. Nye bookinger dukker op i kalenderen, hvor du godkender dem.</p>
+        <div className="copy-row">
+          <code className="copy-row__link">{link}</code>
+          <button
+            type="button"
+            className="ghost-button"
+            onClick={() => {
+              void navigator.clipboard?.writeText(link).then(() => {
+                setCopied(true)
+                window.setTimeout(() => setCopied(false), 2000)
+              })
+            }}
+          >
+            {copied ? 'Kopieret' : 'Kopiér link'}
+          </button>
+        </div>
+      </div>
+    </section>
+  )
+}
+
+function PasswordSection() {
+  const { changePassword } = useWorkspace()
+  const [open, setOpen] = useState(false)
+  const [current, setCurrent] = useState('')
+  const [next, setNext] = useState('')
+  const [message, setMessage] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  async function save(event: FormEvent) {
+    event.preventDefault()
+    if (next.length < 8) {
+      setMessage('Den nye adgangskode skal være mindst 8 tegn.')
+      return
+    }
+
+    setBusy(true)
+    setMessage('')
+    try {
+      await changePassword(current, next)
+      setOpen(false)
+      setCurrent('')
+      setNext('')
+      setMessage('Adgangskoden er skiftet.')
+    } catch (error) {
+      setMessage(error instanceof ApiError && error.message ? error.message : 'Kunne ikke skifte adgangskoden.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <section className="panel">
+      <div className="panel__header">
+        <h2>Adgangskode</h2>
+        {!open ? (
+          <button type="button" className="text-link text-link--button" onClick={() => setOpen(true)}>
+            Skift adgangskode
+          </button>
+        ) : null}
+      </div>
+      {open ? (
+        <form className="edit-form" onSubmit={save}>
+          <div className="field-row">
+            <label className="field">
+              Nuværende adgangskode
+              <input
+                type="password"
+                autoComplete="current-password"
+                value={current}
+                onChange={(event) => setCurrent(event.target.value)}
+                required
+              />
+            </label>
+            <label className="field">
+              Ny adgangskode (mindst 8 tegn)
+              <input
+                type="password"
+                autoComplete="new-password"
+                value={next}
+                onChange={(event) => setNext(event.target.value)}
+                required
+              />
+            </label>
+          </div>
+          {message ? <p className="conflict-note">{message}</p> : null}
+          <div className="form-actions">
+            <button type="button" className="ghost-button" onClick={() => setOpen(false)}>
+              Annuller
+            </button>
+            <button type="submit" className="primary-button" disabled={busy}>
+              Gem
+            </button>
+          </div>
+        </form>
+      ) : message ? (
+        <p className="edit-form muted">{message}</p>
+      ) : null}
+    </section>
   )
 }
 
@@ -299,6 +478,12 @@ function ServicesSection() {
           Tilføj ydelse
         </button>
       </div>
+
+      {data.services.length === 0 && !adding ? (
+        <p className="empty-panel">
+          Du har ingen ydelser endnu. Tilføj fx “Dameklip”, pris og hvor lang tid det tager.
+        </p>
+      ) : null}
 
       <ul className="list">
         {data.services.map((service) => (

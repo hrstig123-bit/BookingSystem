@@ -18,9 +18,8 @@ adventure spil/
 .env.*
 !.env.example
 
-# Supabase CLI
-supabase/.temp
-supabase/.branches
+# Lokal database (npm run dev:server uden DATABASE_URL)
+.data/
 
 # Editor directories and files
 .vscode/*

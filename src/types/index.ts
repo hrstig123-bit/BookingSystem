@@ -1,4 +1,5 @@
 export type Business = {
+  slug: string
   name: string
   city: string
   address: string

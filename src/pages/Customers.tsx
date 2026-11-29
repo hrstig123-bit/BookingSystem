@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
+import { CustomerForm } from '../components/CustomerForm'
+import { Modal, ModalHeader } from '../components/Modal'
 import { getCustomerLastVisitDate } from '../data/selectors'
 import { formatShortDateDa } from '../lib/dates'
 import {
@@ -17,7 +19,9 @@ function sectionId(letter: string): string {
 }
 
 export function CustomersPage() {
-  const { data } = useWorkspace()
+  const { data, addCustomer } = useWorkspace()
+  const navigate = useNavigate()
+  const [adding, setAdding] = useState(false)
   const [query, setQuery] = useState('')
   const [activeLetter, setActiveLetter] = useState<string>('A')
 
@@ -83,14 +87,34 @@ export function CustomersPage() {
 
   return (
     <div className="stack">
-      <header className="page-header">
+      <header className="page-header page-header--split">
+        <div>
         <p className="eyebrow">Kunder</p>
         <h1>
           {filtered.length === data.customers.length
             ? `${data.customers.length} kunder`
             : `${filtered.length} af ${data.customers.length} kunder`}
         </h1>
+        </div>
+        <button type="button" className="primary-button" onClick={() => setAdding(true)}>
+          Ny kunde
+        </button>
       </header>
+
+      {adding ? (
+        <Modal label="Ny kunde" onClose={() => setAdding(false)}>
+          <ModalHeader title="Ny kunde" onClose={() => setAdding(false)} />
+          <CustomerForm
+            submitLabel="Opret kunde"
+            onCancel={() => setAdding(false)}
+            onSubmit={(value) => {
+              const id = addCustomer(value)
+              setAdding(false)
+              navigate(`/kunder/${id}`)
+            }}
+          />
+        </Modal>
+      ) : null}
 
       <label className="search-field">
         <span className="sr-only">Søg kunder</span>
@@ -106,7 +130,11 @@ export function CustomersPage() {
         <div className="contacts-book">
           <div className="contacts-book__list">
             {groups.length === 0 ? (
-              <p className="empty-panel">Ingen kunder matcher søgningen.</p>
+              <p className="empty-panel">
+                {data.customers.length === 0
+                  ? 'Du har ingen kunder endnu. Tryk “Ny kunde” for at tilføje den første.'
+                  : 'Ingen kunder matcher søgningen.'}
+              </p>
             ) : (
               groups.map((group) => (
                 <div
@@ -122,7 +150,7 @@ export function CustomersPage() {
                           <div className="list-row__body">
                             <p className="list-row__title">{customer.name}</p>
                             <p className="list-row__meta">
-                              {customer.phone} · {customer.email}
+                              {[customer.phone, customer.email].filter(Boolean).join(' · ')}
                             </p>
                           </div>
                           <span className="list-row__value">

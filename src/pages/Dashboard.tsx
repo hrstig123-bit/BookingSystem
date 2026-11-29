@@ -26,6 +26,8 @@ export function DashboardPage() {
         <h1>{data.business.name}</h1>
       </header>
 
+      <GettingStarted />
+
       <section className="metrics" aria-label="Dagens overblik">
         <Link to="/kalender" className="metric">
           <p className="metric__label">Dagens aftaler</p>
@@ -115,5 +117,42 @@ export function DashboardPage() {
         )}
       </section>
     </div>
+  )
+}
+
+function GettingStarted() {
+  const { data } = useWorkspace()
+  const steps = [
+    { done: data.services.length > 0, label: 'Tilføj dine ydelser og priser', to: '/indstillinger', action: 'Indstillinger' },
+    { done: data.customers.length > 0, label: 'Tilføj dine kunder', to: '/kunder', action: 'Kunder' },
+    { done: data.appointments.length > 0, label: 'Book din første aftale', to: '/kalender', action: 'Kalender' },
+  ]
+
+  if (steps.every((step) => step.done)) {
+    return null
+  }
+
+  return (
+    <section className="panel">
+      <div className="panel__header">
+        <h2>Kom i gang</h2>
+        <span className="text-link">Tjek også åbningstider under Indstillinger</span>
+      </div>
+      <ol className="getting-started">
+        {steps.map((step) => (
+          <li key={step.label}>
+            <span className={`getting-started__check${step.done ? ' getting-started__check--done' : ''}`}>
+              {step.done ? '✓' : ''}
+            </span>
+            <span className={step.done ? 'muted' : undefined}>{step.label}</span>
+            {step.done ? null : (
+              <Link to={step.to} className="ghost-button button-link">
+                {step.action}
+              </Link>
+            )}
+          </li>
+        ))}
+      </ol>
+    </section>
   )
 }

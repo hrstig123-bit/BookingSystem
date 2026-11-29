@@ -14,6 +14,7 @@ import type {
 const d = (offset: number) => toIsoDate(addDays(new Date(), offset))
 
 export const business: Business = {
+  slug: 'mm-coiffure',
   name: 'MM Coiffure',
   city: 'København',
   address: 'Gammel Kongevej 84, 1850 Frederiksberg',

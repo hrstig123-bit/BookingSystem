@@ -59,7 +59,7 @@ export function MessagesPage() {
           <ConversationThread key={selected.id} conversationId={selected.id} />
         ) : (
           <section className="panel empty-panel">
-            <p>Vælg en samtale for at læse beskederne.</p>
+            <p>{data.conversations.length === 0 ? 'Du har ingen beskeder endnu.' : 'Vælg en samtale for at læse beskederne.'}</p>
           </section>
         )}
       </div>

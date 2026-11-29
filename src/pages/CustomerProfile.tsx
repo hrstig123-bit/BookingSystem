@@ -1,4 +1,7 @@
+import { useState } from 'react'
 import { Link, Navigate, useParams } from 'react-router-dom'
+import { CustomerForm } from '../components/CustomerForm'
+import { Modal, ModalHeader } from '../components/Modal'
 import {
   displayStaffName,
   getConversationByCustomer,
@@ -13,7 +16,8 @@ import { useWorkspace } from '../store/WorkspaceProvider'
 
 export function CustomerProfilePage() {
   const { customerId } = useParams()
-  const { data } = useWorkspace()
+  const { data, updateCustomer } = useWorkspace()
+  const [editing, setEditing] = useState(false)
   const customer = customerId ? getCustomer(data, customerId) : undefined
 
   if (!customer) {
@@ -37,28 +41,52 @@ export function CustomerProfilePage() {
       <section className="panel">
         <div className="panel__header">
           <h2>Profil</h2>
+          <div className="row-actions">
+          <button type="button" className="text-link text-button" onClick={() => setEditing(true)}>
+            Rediger
+          </button>
           {conversation ? (
             <Link to={`/beskeder/${conversation.id}`} className="text-link">
               Se samtale
             </Link>
           ) : null}
+          </div>
         </div>
+        {editing ? (
+          <Modal label="Rediger kunde" onClose={() => setEditing(false)}>
+            <ModalHeader title="Rediger kunde" onClose={() => setEditing(false)} />
+            <CustomerForm
+              initial={{
+                name: customer.name,
+                phone: customer.phone,
+                email: customer.email,
+                notes: customer.notes,
+              }}
+              submitLabel="Gem"
+              onCancel={() => setEditing(false)}
+              onSubmit={(value) => {
+                updateCustomer(customer.id, value)
+                setEditing(false)
+              }}
+            />
+          </Modal>
+        ) : null}
         <dl className="details">
           <div>
             <dt>Telefon</dt>
-            <dd>{customer.phone}</dd>
+            <dd>{customer.phone || '—'}</dd>
           </div>
           <div>
             <dt>E-mail</dt>
-            <dd>{customer.email}</dd>
+            <dd>{customer.email || '—'}</dd>
           </div>
           <div>
             <dt>Kunde siden</dt>
-            <dd>{customer.customerSince}</dd>
+            <dd>{customer.customerSince || '—'}</dd>
           </div>
           <div>
             <dt>Foretrukken medarbejder</dt>
-            <dd>{displayStaffName(data, customer.preferredStaff)}</dd>
+            <dd>{customer.preferredStaff ? displayStaffName(data, customer.preferredStaff) : '—'}</dd>
           </div>
           <div>
             <dt>Sidste besøg</dt>
