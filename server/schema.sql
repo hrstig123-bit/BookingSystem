@@ -119,3 +119,14 @@ create table if not exists messages (
   sent_at text not null,
   created_at timestamptz not null default now()
 );
+
+-- Kundenøgler: én pr. kunde, bruges én gang til at oprette sig (se server/keys.ts).
+create table if not exists invite_keys (
+  key text primary key,
+  note text not null default '',
+  created_at timestamptz not null default now(),
+  used_at timestamptz,
+  business_id text references businesses (id) on delete set null
+);
+
+alter table businesses add column if not exists customer_key text;

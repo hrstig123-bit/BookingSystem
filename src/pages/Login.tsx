@@ -154,8 +154,14 @@ function SignupForm({ codeRequired, onLogin }: { codeRequired: boolean; onLogin:
       </label>
       {codeRequired ? (
         <label className="field">
-          Invitationskode
-          <input value={form.code} onChange={set('code')} required />
+          Kundenøgle
+          <input
+            value={form.code}
+            onChange={set('code')}
+            placeholder="WOKR-XXXX-XXXX"
+            autoCapitalize="characters"
+            required
+          />
         </label>
       ) : null}
       {error ? <p className="conflict-note">{error}</p> : null}

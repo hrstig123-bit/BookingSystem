@@ -1,5 +1,6 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { BookingPage } from './booking/BookingPage'
+import { AdminPage } from './pages/Admin'
 import { AppLayout } from './components/layout/AppLayout'
 import { CalendarPage } from './pages/Calendar'
 import { CustomerProfilePage } from './pages/CustomerProfile'
@@ -16,6 +17,8 @@ export default function App() {
       <Routes>
         {/* Offentlig booking-side for kunder – uden login og uden ejer-menuen */}
         <Route path="book/:slug" element={<BookingPage />} />
+        {/* Intern side til at lave kundenøgler – beskyttet af ADMIN_PASSWORD */}
+        <Route path="admin" element={<AdminPage />} />
         <Route
           path="*"
           element={

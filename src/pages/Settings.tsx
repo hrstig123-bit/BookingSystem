@@ -21,6 +21,7 @@ export function SettingsPage() {
       <StaffSection />
       <BookingLinkPanel />
       <PasswordSection />
+      <CustomerKeySection />
     </div>
   )
 }
@@ -126,6 +127,27 @@ function StaffEditor({
       </div>
       <FormActions onCancel={onCancel} saveLabel={member ? 'Gem' : 'Tilføj'} />
     </form>
+  )
+}
+
+function CustomerKeySection() {
+  const { data } = useWorkspace()
+
+  return (
+    <section className="panel">
+      <div className="panel__header">
+        <h2>Din kundenøgle</h2>
+      </div>
+      <dl className="details">
+        <div>
+          <dt>Nøgle</dt>
+          <dd>
+            <code>{data.business.customerKey || '—'}</code>
+          </dd>
+        </div>
+      </dl>
+      <p className="edit-form muted">Brug nøglen, hvis du kontakter os, så vi ved, hvem du er.</p>
+    </section>
   )
 }
 

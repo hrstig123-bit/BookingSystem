@@ -16,6 +16,7 @@ import {
   verifyPassword,
 } from './auth.ts'
 import { getDb } from './db.ts'
+import { adminRouter, attachKey, backfillKeys, claimKey, generateKey, normalizeKey, releaseKey } from './keys.ts'
 import { publicRouter } from './public.ts'
 import { SalonError, createSalon } from './salons.ts'
 import { loadWorkspace } from './workspace.ts'
@@ -118,34 +119,27 @@ app.post('/api/auth/login', async (req, res) => {
   res.json({ ok: true })
 })
 
-// Nye virksomheder opretter sig selv her. På Railway kræves en invitationskode fra SIGNUP_CODE,
-// så kun dem, I giver en kode, kan oprette sig. SIGNUP_CODE kan rumme flere koder adskilt af komma
-// (fx én pr. kunde). Uden SIGNUP_CODE er oprettelse slået fra i produktion.
-function signupCodes(): string[] {
-  return (process.env.SIGNUP_CODE ?? '')
-    .split(',')
-    .map((code) => code.trim())
-    .filter(Boolean)
-}
-
+// Nye virksomheder opretter sig selv her med en kundenøgle, som I laver på /admin.
+// Nøglen kan kun bruges én gang og gemmes på virksomheden. Lokalt (ikke produktion) kan man
+// oprette sig uden nøgle; så laves der automatisk en.
 app.get('/api/auth/signup', (_req, res) => {
-  const codes = signupCodes()
-  res.json({ enabled: codes.length > 0 || !isProduction, codeRequired: codes.length > 0 })
+  res.json({ enabled: true, codeRequired: isProduction })
 })
 
 app.post('/api/auth/signup', async (req, res) => {
-  const codes = signupCodes()
-  if (codes.length === 0 && isProduction) {
-    res.status(403).json({ error: 'Oprettelse af nye virksomheder er slået fra.' })
-    return
-  }
-  const given = typeof req.body?.code === 'string' ? req.body.code.trim() : ''
-  if (codes.length > 0 && !codes.includes(given)) {
-    res.status(403).json({ error: 'Forkert invitationskode.' })
-    return
+  const db = await getDb()
+  let key = normalizeKey(req.body?.code)
+
+  if (key || isProduction) {
+    if (!(await claimKey(db, key))) {
+      res.status(403).json({ error: 'Nøglen findes ikke eller er allerede brugt.' })
+      return
+    }
+  } else {
+    key = generateKey()
+    await db.query("insert into invite_keys (key, note, used_at) values ($1, 'Lokal test', now())", [key])
   }
 
-  const db = await getDb()
   try {
     const result = await createSalon(db, {
       salon: text(req.body?.salon, 'virksomhedsnavn', 120),
@@ -153,10 +147,12 @@ app.post('/api/auth/signup', async (req, res) => {
       email: text(req.body?.email, 'e-mail', 200),
       password: text(req.body?.password, 'adgangskode', 200),
     })
+    await attachKey(db, key, result.businessId)
     const session = await createSession(result.userId)
     setSessionCookie(res, session.token, session.expires)
     res.status(201).json({ ok: true })
   } catch (error) {
+    await releaseKey(db, key)
     if (error instanceof SalonError) {
       res.status(400).json({ error: error.message })
       return
@@ -580,6 +576,7 @@ api.post('/conversations/:id/messages', async (req, res) => {
 })
 
 app.use('/api/public', publicRouter)
+app.use('/api/admin', adminRouter)
 app.use('/api', api)
 
 app.use('/api', (_req, res) => {
@@ -606,7 +603,7 @@ app.use((error: unknown, _req: Request, res: Response, _next: express.NextFuncti
   res.status(500).json({ error: 'Der skete en fejl på serveren' })
 })
 
-await getDb()
+await backfillKeys(await getDb())
 app.listen(port, () => {
   console.log(`[Wokr] server kører på http://localhost:${port}`)
 })

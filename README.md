@@ -33,7 +33,7 @@ Lokalt bruges en indbygget database i mappen `.data/`, så der skal ikke install
 1. Opret et projekt på Railway fra dette GitHub-repo.
 2. Tilføj en **Postgres**-database og giv appen variablen `DATABASE_URL` (Railway kan referere den automatisk).
 3. Railway kører selv `npm run build` og `npm start`.
-4. Sæt variablen `SIGNUP_CODE` til en eller flere hemmelige koder adskilt af komma (fx én pr. kunde). Så kan nye virksomheder oprette sig selv på login-siden ("Opret en konto"), men kun med koden. Uden `SIGNUP_CODE` er oprettelse slået fra.
+4. Sæt variablen `ADMIN_PASSWORD` til en hemmelig adgangskode. På `/admin` laver I så en **kundenøgle** til hver ny kunde. Kunden skriver nøglen, når de trykker "Opret en konto". En nøgle virker kun én gang og står bagefter under kundens Indstillinger, så I kan se, hvem der er hvem.
 5. Eller opret en virksomhed direkte fra terminalen:
 
 ```bash

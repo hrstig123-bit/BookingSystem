@@ -30,6 +30,7 @@ export async function loadWorkspace(db: Db, businessId: string) {
   return {
     business: {
       slug: business.slug,
+      customerKey: business.customer_key ?? '',
       name: business.name,
       city: business.city,
       address: business.address,

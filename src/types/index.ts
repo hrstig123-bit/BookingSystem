@@ -1,5 +1,7 @@
 export type Business = {
   slug: string
+  /** Kundens unikke nøgle, som de oprettede sig med. */
+  customerKey: string
   name: string
   city: string
   address: string

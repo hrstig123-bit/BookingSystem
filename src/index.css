@@ -843,6 +843,17 @@ p.muted {
   margin: 0 8px;
 }
 
+.admin-note {
+  flex: 1;
+  min-width: 200px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 10px 12px;
+  font: inherit;
+  color: var(--ink);
+  background: #fff;
+}
+
 .copy-row {
   display: flex;
   gap: 8px;
