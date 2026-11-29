@@ -22,6 +22,7 @@ export function SettingsPage() {
       <BookingLinkPanel />
       <PasswordSection />
       <CustomerKeySection />
+      <GuideSection />
     </div>
   )
 }
@@ -147,6 +148,25 @@ function CustomerKeySection() {
         </div>
       </dl>
       <p className="edit-form muted">Brug nøglen, hvis du kontakter os, så vi ved, hvem du er.</p>
+    </section>
+  )
+}
+
+function GuideSection() {
+  const { updateBusiness } = useWorkspace()
+
+  return (
+    <section className="panel">
+      <div className="panel__header">
+        <h2>Opsætningsguide</h2>
+        <button
+          type="button"
+          className="text-link text-link--button"
+          onClick={() => updateBusiness({ onboarded: false })}
+        >
+          Start guiden igen
+        </button>
+      </div>
     </section>
   )
 }

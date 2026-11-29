@@ -130,3 +130,6 @@ create table if not exists invite_keys (
 );
 
 alter table businesses add column if not exists customer_key text;
+
+-- Opsætningsguiden: hvornår virksomheden har gennemført (eller sprunget) guiden over.
+alter table businesses add column if not exists onboarded_at timestamptz;

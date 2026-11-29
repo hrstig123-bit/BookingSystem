@@ -371,6 +371,14 @@ api.patch('/business', async (req, res) => {
     delete fields.name
   }
 
+  if (typeof body.onboarded === 'boolean') {
+    const db = await getDb()
+    await db.query(
+      'update businesses set onboarded_at = $2 where id = $1',
+      [businessOf(req), body.onboarded ? new Date().toISOString() : null],
+    )
+  }
+
   const entries = Object.entries(fields).filter(([, value]) => value !== undefined)
   if (entries.length > 0) {
     const db = await getDb()

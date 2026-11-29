@@ -2,6 +2,8 @@ export type Business = {
   slug: string
   /** Kundens unikke nøgle, som de oprettede sig med. */
   customerKey: string
+  /** Har virksomheden været igennem opsætningsguiden? */
+  onboarded: boolean
   name: string
   city: string
   address: string

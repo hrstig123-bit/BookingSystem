@@ -31,6 +31,7 @@ export async function loadWorkspace(db: Db, businessId: string) {
     business: {
       slug: business.slug,
       customerKey: business.customer_key ?? '',
+      onboarded: Boolean(business.onboarded_at),
       name: business.name,
       city: business.city,
       address: business.address,

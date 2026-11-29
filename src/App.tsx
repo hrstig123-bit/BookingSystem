@@ -8,6 +8,7 @@ import { CustomersPage } from './pages/Customers'
 import { DashboardPage } from './pages/Dashboard'
 import { MessagesPage } from './pages/Messages'
 import { LoginPage, StatusScreen } from './pages/Login'
+import { OnboardingPage } from './pages/Onboarding'
 import { SettingsPage } from './pages/Settings'
 import { WorkspaceProvider, useSession } from './store/WorkspaceProvider'
 
@@ -46,6 +47,10 @@ function OwnerApp() {
 
   if (state.status === 'error') {
     return <StatusScreen message={state.message} onRetry={() => void reload()} />
+  }
+
+  if (!state.data.business.onboarded) {
+    return <OnboardingPage />
   }
 
   return (
