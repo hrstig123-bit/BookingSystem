@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto'
 import express, { type Request, type Response } from 'express'
 import { computeSlots, type BusyBlock } from '../src/booking/slots.ts'
 import type { BookingBusiness, BookingConfirmation, BookingSlot } from '../src/booking/types.ts'
+import { tidyName } from '../src/lib/names.ts'
 import { getDb, type Db } from './db.ts'
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/
@@ -163,6 +164,11 @@ async function findSlots(
   })
 }
 
+/** De sidste 8 cifre, så "+45 20 30 40 50" og "20304050" er det samme nummer. */
+function phoneKey(phone: string): string {
+  return phone.replace(/\D/g, '').slice(-8)
+}
+
 function cleanText(value: unknown, max: number): string {
   return typeof value === 'string' ? value.trim().slice(0, max) : ''
 }
@@ -273,14 +279,14 @@ publicRouter.post('/businesses/:slug/bookings', async (req, res) => {
 
     const employee = found.public.employees.find((item) => item.id === chosenId)!
     const service = found.public.services.find((item) => item.id === serviceId)!
-    const fullName = [first, last].filter(Boolean).join(' ')
+    const fullName = tidyName([first, last].filter(Boolean).join(' '))
 
     // Kender salonen allerede kunden (samme telefonnummer eller mail), bruges den eksisterende kunde.
-    const normalizedPhone = phone.replace(/\D/g, '')
+    const normalizedPhone = phoneKey(phone)
     const existing = await db.query<R>(
       `select id from customers
         where business_id = $1
-          and (($2 <> '' and regexp_replace(phone, '\\D', '', 'g') = $2)
+          and (($2 <> '' and right(regexp_replace(phone, '\\D', '', 'g'), 8) = $2)
             or ($3 <> '' and lower(email) = lower($3)))
         limit 1`,
       [found.id, normalizedPhone, email],

@@ -11,12 +11,13 @@ import {
   getService,
 } from '../data/selectors'
 import { formatCurrencyDkk, formatShortDateDa } from '../lib/dates'
+import { findPossibleDuplicates } from '../lib/names'
 import { formatAppointmentStatus } from '../lib/status'
 import { useWorkspace } from '../store/WorkspaceProvider'
 
 export function CustomerProfilePage() {
   const { customerId } = useParams()
-  const { data, updateCustomer, deleteCustomer } = useWorkspace()
+  const { data, updateCustomer, deleteCustomer, mergeCustomers } = useWorkspace()
   const navigate = useNavigate()
   const [editing, setEditing] = useState(false)
   const customer = customerId ? getCustomer(data, customerId) : undefined
@@ -26,6 +27,7 @@ export function CustomerProfilePage() {
   }
 
   const history = getCustomerAppointments(data, customer.id)
+  const duplicates = findPossibleDuplicates(customer, data.customers)
   const conversation = getConversationByCustomer(data, customer.id)
 
   return (
@@ -120,6 +122,47 @@ export function CustomerProfilePage() {
           ) : null}
         </dl>
       </section>
+
+      {duplicates.length > 0 ? (
+        <section className="panel">
+          <div className="panel__header">
+            <h2>Mulige dubletter</h2>
+            <span className="text-link">Er det den samme person?</span>
+          </div>
+          <ul className="list">
+            {duplicates.map((other) => {
+              const count = getCustomerAppointments(data, other.id).length
+              return (
+                <li key={other.id} className="list-row">
+                  <Link to={`/kunder/${other.id}`} className="list-row__body pending-link">
+                    <p className="list-row__title">{other.name}</p>
+                    <p className="list-row__meta">
+                      {[other.phone, other.email, `${count} ${count === 1 ? 'aftale' : 'aftaler'}`]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </p>
+                  </Link>
+                  <button
+                    type="button"
+                    className="ghost-button"
+                    onClick={() => {
+                      if (
+                        window.confirm(
+                          `Læg de to kunder sammen til én? Alle aftaler og oplysninger fra “${other.name}”${other.phone || other.email ? ` (${other.phone || other.email})` : ''} flyttes over på denne kunde.`,
+                        )
+                      ) {
+                        mergeCustomers(customer.id, other.id)
+                      }
+                    }}
+                  >
+                    Læg sammen
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+        </section>
+      ) : null}
 
       <section className="panel">
         <div className="panel__header">

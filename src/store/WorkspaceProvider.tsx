@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from 'react'
 import { nowTimeDa } from '../data/selectors'
+import { tidyName } from '../lib/names'
 import { ApiError, api } from '../lib/api'
 import type {
   Appointment,
@@ -37,6 +38,7 @@ type WorkspaceContextValue = {
   addCustomer: (input: NewCustomer) => string
   updateCustomer: (id: string, patch: Partial<NewCustomer>) => void
   deleteCustomer: (id: string) => void
+  mergeCustomers: (keepId: string, otherId: string) => void
   addAppointment: (input: NewAppointment) => string
   updateBusiness: (patch: Partial<Business>) => void
   updateOpeningHours: (next: OpeningHours[]) => void
@@ -188,7 +190,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       addCustomer(input) {
         const customer: Customer = {
           id: createId('cus'),
-          name: input.name.trim(),
+          name: tidyName(input.name),
           phone: input.phone.trim(),
           email: input.email.trim(),
           notes: input.notes.trim(),
@@ -225,6 +227,34 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
           }
         })
         save(() => api.delete(`/api/customers/${id}`))
+      },
+      mergeCustomers(keepId, otherId) {
+        update((current) => {
+          const keep = current.customers.find((customer) => customer.id === keepId)
+          const other = current.customers.find((customer) => customer.id === otherId)
+          if (!keep || !other) {
+            return current
+          }
+          const merged = {
+            ...keep,
+            phone: keep.phone || other.phone,
+            email: keep.email || other.email,
+            notes: [keep.notes, other.notes].filter(Boolean).join('\n'),
+          }
+          return {
+            ...current,
+            customers: current.customers
+              .filter((customer) => customer.id !== otherId)
+              .map((customer) => (customer.id === keepId ? merged : customer)),
+            appointments: current.appointments.map((appointment) =>
+              appointment.customerId === otherId ? { ...appointment, customerId: keepId } : appointment,
+            ),
+            conversations: current.conversations.map((conversation) =>
+              conversation.customerId === otherId ? { ...conversation, customerId: keepId } : conversation,
+            ),
+          }
+        })
+        save(() => api.post(`/api/customers/${keepId}/merge`, { otherId }))
       },
       addAppointment(input) {
         const appointment: Appointment = {

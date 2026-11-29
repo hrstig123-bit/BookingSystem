@@ -308,6 +308,50 @@ api.delete('/customers/:id', async (req, res) => {
   res.json({ ok: true })
 })
 
+// Lægger kunden :otherId ind i kunden :id. Aftaler og beskeder flyttes over,
+// manglende telefon/mail/note udfyldes, og dubletten slettes bagefter.
+api.post('/customers/:id/merge', async (req, res) => {
+  const keepId = req.params.id
+  const otherId = matching(req.body?.otherId, ID, 'kunde')
+  if (keepId === otherId) {
+    throw new BadRequest('Vælg en anden kunde')
+  }
+
+  const db = await getDb()
+  const rows = await db.query<Record<string, any>>(
+    'select * from customers where business_id = $1 and id in ($2, $3)',
+    [businessOf(req), keepId, otherId],
+  )
+  const keep = rows.find((row) => row.id === keepId)
+  const other = rows.find((row) => row.id === otherId)
+  if (!keep || !other) {
+    res.status(404).json({ error: 'Findes ikke' })
+    return
+  }
+
+  await db.query('update appointments set customer_id = $1 where customer_id = $2 and business_id = $3', [
+    keepId,
+    otherId,
+    businessOf(req),
+  ])
+  await db.query('update conversations set customer_id = $1 where customer_id = $2 and business_id = $3', [
+    keepId,
+    otherId,
+    businessOf(req),
+  ])
+  const notes = [keep.notes, other.notes].filter(Boolean).join('\n')
+  await db.query(
+    `update customers
+        set phone = case when phone = '' then $2 else phone end,
+            email = case when email = '' then $3 else email end,
+            notes = $4
+      where id = $1`,
+    [keepId, other.phone, other.email, notes],
+  )
+  await db.query('delete from customers where id = $1', [otherId])
+  res.json({ ok: true })
+})
+
 api.post('/appointments', async (req, res) => {
   const body = req.body ?? {}
   const db = await getDb()
