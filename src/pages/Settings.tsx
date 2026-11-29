@@ -2,6 +2,7 @@ import { useId, useState, type FormEvent } from 'react'
 import { formatCurrencyDkk, formatDuration } from '../lib/dates'
 import { formatOpeningHours } from '../lib/hours'
 import { useWorkspace } from '../store/WorkspaceProvider'
+import { BookingLinkPanel } from '../components/BookingLink'
 import { ApiError } from '../lib/api'
 import type { OpeningHours, Service, StaffMember } from '../types'
 
@@ -18,7 +19,7 @@ export function SettingsPage() {
       <HoursSection />
       <ServicesSection />
       <StaffSection />
-      <BookingSection />
+      <BookingLinkPanel />
       <PasswordSection />
     </div>
   )
@@ -125,38 +126,6 @@ function StaffEditor({
       </div>
       <FormActions onCancel={onCancel} saveLabel={member ? 'Gem' : 'Tilføj'} />
     </form>
-  )
-}
-
-function BookingSection() {
-  const { data } = useWorkspace()
-  const [copied, setCopied] = useState(false)
-  const link = `${window.location.origin}/book/${data.business.slug}`
-
-  return (
-    <section className="panel">
-      <div className="panel__header">
-        <h2>Din bookingside</h2>
-      </div>
-      <div className="edit-form">
-        <p className="muted">Her kan dine kunder selv booke en tid. Nye bookinger dukker op i kalenderen, hvor du godkender dem.</p>
-        <div className="copy-row">
-          <code className="copy-row__link">{link}</code>
-          <button
-            type="button"
-            className="ghost-button"
-            onClick={() => {
-              void navigator.clipboard?.writeText(link).then(() => {
-                setCopied(true)
-                window.setTimeout(() => setCopied(false), 2000)
-              })
-            }}
-          >
-            {copied ? 'Kopieret' : 'Kopiér link'}
-          </button>
-        </div>
-      </div>
-    </section>
   )
 }
 

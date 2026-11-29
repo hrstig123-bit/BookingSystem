@@ -16,6 +16,7 @@ import {
   verifyPassword,
 } from './auth.ts'
 import { getDb } from './db.ts'
+import { publicRouter } from './public.ts'
 import { SalonError, createSalon } from './salons.ts'
 import { loadWorkspace } from './workspace.ts'
 
@@ -563,6 +564,7 @@ api.post('/conversations/:id/messages', async (req, res) => {
   res.status(201).json({ id })
 })
 
+app.use('/api/public', publicRouter)
 app.use('/api', api)
 
 app.use('/api', (_req, res) => {

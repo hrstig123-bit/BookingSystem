@@ -708,6 +708,11 @@ a.list-row:hover,
   color: var(--muted);
 }
 
+p.muted {
+  font-size: 14px;
+  line-height: 1.45;
+}
+
 .modal-backdrop {
   position: fixed;
   inset: 0;

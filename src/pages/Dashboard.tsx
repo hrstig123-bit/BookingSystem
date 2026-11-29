@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import { BookingLinkPanel } from '../components/BookingLink'
 import {
   displayStaffName,
   getCustomer,
@@ -27,6 +28,7 @@ export function DashboardPage() {
       </header>
 
       <GettingStarted />
+      <BookingLinkPanel />
 
       <section className="metrics" aria-label="Dagens overblik">
         <Link to="/kalender" className="metric">
