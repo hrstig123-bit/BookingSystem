@@ -48,7 +48,7 @@ export async function createSalon(
   const email = input.email.trim().toLowerCase()
 
   if (!salon || !name || !email) {
-    throw new SalonError('Udfyld salonens navn, dit navn og din e-mail.')
+    throw new SalonError('Udfyld virksomhedens navn, dit navn og din e-mail.')
   }
 
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {

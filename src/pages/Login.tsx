@@ -88,7 +88,7 @@ function LoginForm({ onSignup }: { onSignup?: () => void }) {
       </button>
       {onSignup ? (
         <p className="login__switch">
-          Ny salon?{' '}
+          Ny virksomhed?{' '}
           <button type="button" onClick={onSignup}>
             Opret en konto
           </button>
@@ -129,9 +129,9 @@ function SignupForm({ codeRequired, onLogin }: { codeRequired: boolean; onLogin:
   return (
     <form className="login__card panel" onSubmit={handleSubmit}>
       <Brand />
-      <h1 className="login__title">Opret din salon</h1>
+      <h1 className="login__title">Opret din virksomhed</h1>
       <label className="field">
-        Salonens navn
+        Virksomhedens navn
         <input value={form.salon} onChange={set('salon')} required autoFocus />
       </label>
       <label className="field">
@@ -160,7 +160,7 @@ function SignupForm({ codeRequired, onLogin }: { codeRequired: boolean; onLogin:
       ) : null}
       {error ? <p className="conflict-note">{error}</p> : null}
       <button type="submit" className="primary-button login__submit" disabled={busy}>
-        {busy ? 'Opretter…' : 'Opret salon'}
+        {busy ? 'Opretter…' : 'Opret konto'}
       </button>
       <p className="login__switch">
         Har du allerede en konto?{' '}

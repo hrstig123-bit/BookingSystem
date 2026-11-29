@@ -437,7 +437,7 @@ export function BookingPage() {
             </div>
             <Field
               label="Telefon eller mailadresse"
-              hint="Udfyld mindst én af dem, så salonen kan kontakte dig."
+              hint="Udfyld mindst én af dem, så vi kan kontakte dig."
               value={contact.reach}
               autoComplete="email"
               error={showErrors ? contactErrors.reach : undefined}

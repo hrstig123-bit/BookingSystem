@@ -25,7 +25,7 @@ function CopyButton({ text }: { text: string }) {
   )
 }
 
-/** Salonens link til bookingsiden med en kopiér-knap – til Instagram-bio og hjemmeside. */
+/** Virksomhedens link til bookingsiden med en kopiér-knap – til Instagram-bio og hjemmeside. */
 export function BookingLinkPanel() {
   const link = useBookingLink()
 

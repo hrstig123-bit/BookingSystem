@@ -906,7 +906,7 @@ function TimeOffForm({
           <label className="field">
             Gælder for
             <select value={staffName} onChange={(event) => setStaffName(event.target.value)}>
-              <option value="">Hele salonen</option>
+              <option value="">Alle medarbejdere</option>
               {data.staff.map((member) => (
                 <option key={member.id} value={firstName(member.name)}>
                   {member.name}

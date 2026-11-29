@@ -47,7 +47,7 @@ export function CustomerFields({
         <textarea
           rows={2}
           value={value.notes}
-          placeholder="Fx allergier, farvenummer, ønsker"
+          placeholder="Fx særlige ønsker eller noget, du skal huske"
           onChange={(event) => onChange({ ...value, notes: event.target.value })}
         />
       </label>

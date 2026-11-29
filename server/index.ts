@@ -128,7 +128,7 @@ app.get('/api/auth/signup', (_req, res) => {
 app.post('/api/auth/signup', async (req, res) => {
   const code = process.env.SIGNUP_CODE
   if (!code && isProduction) {
-    res.status(403).json({ error: 'Oprettelse af nye saloner er slået fra.' })
+    res.status(403).json({ error: 'Oprettelse af nye virksomheder er slået fra.' })
     return
   }
   if (code && req.body?.code !== code) {
@@ -139,7 +139,7 @@ app.post('/api/auth/signup', async (req, res) => {
   const db = await getDb()
   try {
     const result = await createSalon(db, {
-      salon: text(req.body?.salon, 'salonnavn', 120),
+      salon: text(req.body?.salon, 'virksomhedsnavn', 120),
       name: text(req.body?.name, 'navn', 120),
       email: text(req.body?.email, 'e-mail', 200),
       password: text(req.body?.password, 'adgangskode', 200),

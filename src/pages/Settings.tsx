@@ -122,7 +122,7 @@ function StaffEditor({
     <form className="edit-form edit-form--nested" onSubmit={save}>
       <div className="field-row">
         <Field label="Navn" value={name} onChange={setName} placeholder="Fx Sofie Hansen" />
-        <Field label="Rolle (valgfri)" value={role} onChange={setRole} placeholder="Fx Frisør" />
+        <Field label="Rolle (valgfri)" value={role} onChange={setRole} placeholder="Fx Medarbejder" />
       </div>
       <FormActions onCancel={onCancel} saveLabel={member ? 'Gem' : 'Tilføj'} />
     </form>
@@ -450,7 +450,7 @@ function ServicesSection() {
 
       {data.services.length === 0 && !adding ? (
         <p className="empty-panel">
-          Du har ingen ydelser endnu. Tilføj fx “Dameklip”, pris og hvor lang tid det tager.
+          Du har ingen ydelser endnu. Tilføj det, kunderne kan booke, med pris og hvor lang tid det tager.
         </p>
       ) : null}
 
@@ -544,7 +544,7 @@ function ServiceEditor({
 
   return (
     <form className="edit-form edit-form--nested" onSubmit={save}>
-      <Field label="Navn" value={name} onChange={setName} placeholder="Fx Dameklip" />
+      <Field label="Navn" value={name} onChange={setName} placeholder="Fx Konsultation" />
       <div className="field-row">
         <Field label="Pris (kr.)" value={price} onChange={setPrice} inputMode="numeric" />
         <Field
