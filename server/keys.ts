@@ -57,7 +57,8 @@ export async function backfillKeys(db: Db): Promise<void> {
 let adminFailures = { count: 0, until: 0 }
 
 function requireAdmin(req: Request, res: Response, next: NextFunction) {
-  const password = process.env.ADMIN_PASSWORD ?? ''
+  // Mellemrum/linjeskift og evt. anførselstegn omkring værdien på Railway ignoreres.
+  const password = (process.env.ADMIN_PASSWORD ?? '').trim().replace(/^(["'])(.*)\1$/, '$2')
   if (!password) {
     res.status(403).json({ error: 'Admin er ikke slået til. Sæt ADMIN_PASSWORD på serveren.' })
     return
@@ -68,7 +69,7 @@ function requireAdmin(req: Request, res: Response, next: NextFunction) {
     return
   }
 
-  const given = Buffer.from(String(req.headers['x-admin-password'] ?? ''))
+  const given = Buffer.from(String(req.headers['x-admin-password'] ?? '').trim())
   const expected = Buffer.from(password)
   if (given.length !== expected.length || !timingSafeEqual(given, expected)) {
     const fresh = adminFailures.until < Date.now()

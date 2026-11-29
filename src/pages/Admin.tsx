@@ -135,7 +135,7 @@ export function AdminPage() {
           className="login__card panel"
           onSubmit={(event) => {
             event.preventDefault()
-            void load(draft)
+            void load(draft.trim())
           }}
         >
           <div className="login__brand">
