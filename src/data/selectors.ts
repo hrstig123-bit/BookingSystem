@@ -71,11 +71,14 @@ export function displayStaffName(data: WorkspaceData, name: string): string {
   return member?.name ?? name
 }
 
+/** Summen af dagens godkendte aftaler (afventende bookinger tæller ikke med). */
 export function getTodaysRevenue(data: WorkspaceData): number {
-  return getTodaysAppointments(data).reduce((total, appointment) => {
-    const service = getService(data, appointment.serviceId)
-    return total + (service?.priceDkk ?? 0)
-  }, 0)
+  return getTodaysAppointments(data)
+    .filter((appointment) => appointment.status === 'confirmed' || appointment.status === 'completed')
+    .reduce((total, appointment) => {
+      const service = getService(data, appointment.serviceId)
+      return total + (service?.priceDkk ?? 0)
+    }, 0)
 }
 
 export function getUnreadMessageCount(data: WorkspaceData): number {

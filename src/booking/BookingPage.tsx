@@ -35,24 +35,38 @@ const DAYS_AHEAD = 28
 type Contact = {
   firstName: string
   lastName: string
-  phone: string
-  email: string
+  /** Telefonnummer eller mailadresse – kunden skal skrive mindst én af dem. */
+  reach: string
   notes: string
 }
 
-const emptyContact: Contact = { firstName: '', lastName: '', phone: '', email: '', notes: '' }
+const emptyContact: Contact = { firstName: '', lastName: '', reach: '', notes: '' }
+
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+/** Deler feltet "Telefon eller mailadresse" op i telefon og e-mail. */
+function splitReach(reach: string): { phone: string; email: string } {
+  const value = reach.trim()
+  return value.includes('@') ? { phone: '', email: value } : { phone: value, email: '' }
+}
 
 function validateContact(contact: Contact): Partial<Record<keyof Contact, string>> {
   const errors: Partial<Record<keyof Contact, string>> = {}
   if (!contact.firstName.trim()) {
     errors.firstName = 'Skriv dit fornavn'
   }
-  const digits = contact.phone.replace(/[\s-]/g, '').replace(/^(\+45|0045)/, '')
-  if (!/^\d{8}$/.test(digits)) {
-    errors.phone = 'Skriv et telefonnummer på 8 cifre'
-  }
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact.email.trim())) {
-    errors.email = 'Skriv en gyldig e-mail'
+  const reach = contact.reach.trim()
+  if (!reach) {
+    errors.reach = 'Skriv mindst ét af dem: telefonnummer eller mailadresse'
+  } else if (reach.includes('@')) {
+    if (!EMAIL.test(reach)) {
+      errors.reach = 'Mailadressen ser forkert ud'
+    }
+  } else {
+    const digits = reach.replace(/[\s-]/g, '').replace(/^(\+45|0045)/, '')
+    if (!/^\d{8}$/.test(digits)) {
+      errors.reach = 'Skriv et telefonnummer på 8 cifre eller en mailadresse'
+    }
   }
   return errors
 }
@@ -215,8 +229,7 @@ export function BookingPage() {
         time,
         firstName: contact.firstName.trim(),
         lastName: contact.lastName.trim(),
-        phone: contact.phone.trim(),
-        email: contact.email.trim(),
+        ...splitReach(contact.reach),
         notes: contact.notes.trim(),
       })
       setConfirmation(result)
@@ -423,20 +436,12 @@ export function BookingPage() {
               />
             </div>
             <Field
-              label="Telefon"
-              type="tel"
-              value={contact.phone}
-              autoComplete="tel"
-              error={showErrors ? contactErrors.phone : undefined}
-              onChange={(value) => setContact({ ...contact, phone: value })}
-            />
-            <Field
-              label="E-mail"
-              type="email"
-              value={contact.email}
+              label="Telefon eller mailadresse"
+              hint="Udfyld mindst én af dem, så salonen kan kontakte dig."
+              value={contact.reach}
               autoComplete="email"
-              error={showErrors ? contactErrors.email : undefined}
-              onChange={(value) => setContact({ ...contact, email: value })}
+              error={showErrors ? contactErrors.reach : undefined}
+              onChange={(value) => setContact({ ...contact, reach: value })}
             />
             <label className="bk-field">
               <span className="bk-field__label">Bemærkning (valgfri)</span>
@@ -566,8 +571,10 @@ function Field({
   error,
   type = 'text',
   autoComplete,
+  hint,
 }: {
   label: string
+  hint?: string
   value: string
   onChange: (value: string) => void
   error?: string
@@ -577,6 +584,7 @@ function Field({
   return (
     <label className={`bk-field${error ? ' has-error' : ''}`}>
       <span className="bk-field__label">{label}</span>
+      {hint ? <span className="bk-field__hint">{hint}</span> : null}
       <input
         type={type}
         value={value}

@@ -233,8 +233,12 @@ publicRouter.post('/businesses/:slug/bookings', async (req, res) => {
     fail(res, 400, 'Vælg ydelse, dato og tid.')
     return
   }
-  if (!first || !phone) {
-    fail(res, 400, 'Skriv dit navn og telefonnummer.')
+  if (!first) {
+    fail(res, 400, 'Skriv dit navn.')
+    return
+  }
+  if (!phone && !email) {
+    fail(res, 400, 'Skriv mindst ét af dem: telefonnummer eller mailadresse.')
     return
   }
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
@@ -271,13 +275,15 @@ publicRouter.post('/businesses/:slug/bookings', async (req, res) => {
     const service = found.public.services.find((item) => item.id === serviceId)!
     const fullName = [first, last].filter(Boolean).join(' ')
 
-    // Kender salonen allerede kunden (samme telefonnummer), bruges den eksisterende kunde.
+    // Kender salonen allerede kunden (samme telefonnummer eller mail), bruges den eksisterende kunde.
     const normalizedPhone = phone.replace(/\D/g, '')
     const existing = await db.query<R>(
       `select id from customers
-        where business_id = $1 and regexp_replace(phone, '\\D', '', 'g') = $2
+        where business_id = $1
+          and (($2 <> '' and regexp_replace(phone, '\\D', '', 'g') = $2)
+            or ($3 <> '' and lower(email) = lower($3)))
         limit 1`,
-      [found.id, normalizedPhone],
+      [found.id, normalizedPhone, email],
     )
 
     let customerId = existing[0]?.id as string | undefined
@@ -293,8 +299,13 @@ publicRouter.post('/businesses/:slug/bookings', async (req, res) => {
          values ($1, $2, $3, $4, $5, $6)`,
         [customerId, found.id, fullName, phone, email, since],
       )
-    } else if (email) {
-      await db.query(`update customers set email = $2 where id = $1 and email = ''`, [customerId, email])
+    } else {
+      if (email) {
+        await db.query(`update customers set email = $2 where id = $1 and email = ''`, [customerId, email])
+      }
+      if (phone) {
+        await db.query(`update customers set phone = $2 where id = $1 and phone = ''`, [customerId, phone])
+      }
     }
 
     const id = randomUUID()
