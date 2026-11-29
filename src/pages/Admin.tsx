@@ -31,8 +31,13 @@ function storePassword(value: string) {
   }
 }
 
-async function adminRequest<T>(password: string, method: string, body?: unknown): Promise<T> {
-  const response = await fetch('/api/admin/keys', {
+async function adminRequest<T>(
+  password: string,
+  method: string,
+  body?: unknown,
+  path = '/api/admin/keys',
+): Promise<T> {
+  const response = await fetch(path, {
     method,
     headers: {
       'x-admin-password': password,
@@ -95,6 +100,21 @@ export function AdminPage() {
       const result = await adminRequest<{ key: string }>(password, 'POST', { note })
       setCreated(result.key)
       setNote('')
+      await load(password)
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Noget gik galt')
+    }
+  }
+
+  async function removeKey(row: KeyRow) {
+    const what = row.businessName
+      ? `Slet ${row.businessName} helt? Virksomheden, alle dens kunder og aftaler, ejerens login og nøglen ${row.key} fjernes. Det kan ikke fortrydes.`
+      : `Slet den ubrugte nøgle ${row.key}?`
+    if (!window.confirm(what)) {
+      return
+    }
+    try {
+      await adminRequest(password, 'DELETE', undefined, `/api/admin/keys/${encodeURIComponent(row.key)}`)
       await load(password)
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Noget gik galt')
@@ -221,11 +241,20 @@ export function AdminPage() {
                       {row.note ? ` · ${row.note}` : ''}
                     </p>
                   </div>
-                  {row.usedAt ? null : (
-                    <button type="button" className="ghost-button" onClick={() => copy(row.key)}>
-                      {copied === row.key ? 'Kopieret ✓' : 'Kopiér'}
+                  <div className="row-actions">
+                    {row.usedAt ? null : (
+                      <button type="button" className="ghost-button" onClick={() => copy(row.key)}>
+                        {copied === row.key ? 'Kopieret ✓' : 'Kopiér'}
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className="ghost-button ghost-button--danger"
+                      onClick={() => void removeKey(row)}
+                    >
+                      Slet
                     </button>
-                  )}
+                  </div>
                 </li>
               ))}
             </ul>

@@ -106,6 +106,39 @@ adminRouter.get('/keys', async (_req, res) => {
   )
 })
 
+// Fjerner en kunde helt: virksomheden med alle data, brugere der kun hører til den, og selve nøglen.
+adminRouter.delete('/keys/:key', async (req, res) => {
+  const key = normalizeKey(req.params.key)
+  const db = await getDb()
+  const [row] = await db.query<{ business_id: string | null }>(
+    'select business_id from invite_keys where key = $1',
+    [key],
+  )
+  if (!row) {
+    res.status(404).json({ error: 'Nøglen findes ikke' })
+    return
+  }
+
+  if (row.business_id) {
+    const owners = await db.query<{ user_id: string }>(
+      'select user_id from business_members where business_id = $1',
+      [row.business_id],
+    )
+    await db.query('delete from businesses where id = $1', [row.business_id])
+    for (const owner of owners) {
+      // Brugeren slettes kun, hvis den ikke også hører til en anden virksomhed.
+      await db.query(
+        `delete from users where id = $1
+           and not exists (select 1 from business_members where user_id = $1)`,
+        [owner.user_id],
+      )
+    }
+  }
+
+  await db.query('delete from invite_keys where key = $1', [key])
+  res.json({ ok: true })
+})
+
 adminRouter.post('/keys', async (req, res) => {
   const note = typeof req.body?.note === 'string' ? req.body.note.trim().slice(0, 200) : ''
   const db = await getDb()
