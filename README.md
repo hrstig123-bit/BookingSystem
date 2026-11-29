@@ -8,7 +8,6 @@ Forretningssystem til små virksomheder. Dette repository er et selvstændigt pr
 git clone https://github.com/hrstig123-bit/BookingSystem.git
 cd BookingSystem
 npm install
-npm run seed-demo     # lægger demosalonen ind (login: demo@wokr.dk / demo1234)
 ```
 
 Start serveren og appen i hver sin terminal:
@@ -18,15 +17,15 @@ npm run dev:server    # API + database på http://localhost:3001
 npm run dev           # appen på http://localhost:5173/
 ```
 
-Lokalt bruges en indbygget database i mappen `.data/`, så der skal ikke installeres noget. Slet mappen for at starte forfra.
+Lokalt bruges en indbygget database i mappen `.data/`, så der skal ikke installeres noget. Den starter tom: åbn http://localhost:5173, tryk "Opret en konto" og opret en testvirksomhed (lokalt kræves ingen invitationskode). Slet mappen `.data/` for at starte forfra.
 
 ## Database og API
 
 - Tabellerne står i `server/schema.sql` og oprettes automatisk, når serveren starter.
 - Serveren ligger i `server/`. Alle kald til brugersiden ligger under `/api/` og kræver login.
 - Datoer gemmes som `YYYY-MM-DD` og klokkeslæt som `HH:MM`.
-- Hver salon har sin egen række i `businesses` med et unikt `slug`. Alle andre tabeller har `business_id`, så saloner aldrig ser hinandens data.
-- Bookingsiden for en salon ligger på `/book/<slug>` (slug står i `businesses.slug` og vises under Indstillinger).
+- Hver virksomhed har sin egen række i `businesses` med et unikt `slug`. Alle andre tabeller har `business_id`, så virksomheder aldrig ser hinandens data.
+- Bookingsiden for en virksomhed ligger på `/book/<slug>` (slug står i `businesses.slug` og vises under Indstillinger).
 - Nye bookinger fra bookingsiden skal lægges i `appointments` med `status = 'pending'`. Så dukker de op som "Nye bookinger" i kalenderen.
 
 ## Railway
@@ -34,11 +33,11 @@ Lokalt bruges en indbygget database i mappen `.data/`, så der skal ikke install
 1. Opret et projekt på Railway fra dette GitHub-repo.
 2. Tilføj en **Postgres**-database og giv appen variablen `DATABASE_URL` (Railway kan referere den automatisk).
 3. Railway kører selv `npm run build` og `npm start`.
-4. Sæt variablen `SIGNUP_CODE` til en hemmelig kode. Så kan nye saloner oprette sig selv på login-siden ("Opret en konto"), men kun med koden. Uden `SIGNUP_CODE` er oprettelse slået fra.
-5. Eller opret en salon direkte fra terminalen:
+4. Sæt variablen `SIGNUP_CODE` til en hemmelig kode. Så kan nye virksomheder oprette sig selv på login-siden ("Opret en konto"), men kun med koden. Uden `SIGNUP_CODE` er oprettelse slået fra.
+5. Eller opret en virksomhed direkte fra terminalen:
 
 ```bash
-railway run npm run create-salon -- --salon "Salonens navn" --name "Ejerens navn" --email ejer@eksempel.dk --password "mindst8tegn"
+railway run npm run create-salon -- --salon "Virksomhedens navn" --name "Ejerens navn" --email ejer@eksempel.dk --password "mindst8tegn"
 ```
 
 ## Sådan arbejder vi

@@ -8,7 +8,7 @@ import {
   parseIsoDate,
   toIsoDate,
 } from '../lib/dates'
-import { bookingApi, bookingEndTime, usingDemoData } from './api'
+import { bookingApi, bookingEndTime } from './api'
 import { openingForDate } from './slots'
 import {
   BookingError,
@@ -498,9 +498,6 @@ export function BookingPage() {
         </section>
       ) : null}
 
-      {usingDemoData ? (
-        <p className="bk-demo-note">Demo: bookinger gemmes ikke og forsvinder ved genindlæsning.</p>
-      ) : null}
     </BookingShell>
   )
 }

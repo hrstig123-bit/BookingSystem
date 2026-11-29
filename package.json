@@ -8,7 +8,6 @@
     "dev:server": "tsx watch server/index.ts",
     "build": "tsc -b && vite build",
     "start": "NODE_ENV=production tsx server/index.ts",
-    "seed-demo": "tsx server/seed-demo.ts",
     "create-salon": "tsx server/create-salon.ts",
     "lint": "oxlint",
     "preview": "vite preview"
