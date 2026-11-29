@@ -1,11 +1,13 @@
 import { toIsoDate } from '../lib/dates'
 import { firstName } from '../lib/names'
+import { isActiveAppointment } from '../lib/status'
 import type {
   Appointment,
   Conversation,
   Customer,
   Message,
   Service,
+  TimeOff,
   WorkspaceData,
 } from '../types'
 
@@ -28,7 +30,7 @@ export function getConversation(data: WorkspaceData, id: string): Conversation |
 export function getTodaysAppointments(data: WorkspaceData): Appointment[] {
   const today = toIsoDate(new Date())
   return data.appointments
-    .filter((appointment) => appointment.date === today && appointment.status !== 'cancelled')
+    .filter((appointment) => appointment.date === today && isActiveAppointment(appointment.status))
     .sort((a, b) => a.time.localeCompare(b.time))
 }
 
@@ -42,7 +44,7 @@ export function getUpcomingAppointments(data: WorkspaceData): Appointment[] {
 
 export function getAppointmentsByDate(data: WorkspaceData, isoDate: string): Appointment[] {
   return data.appointments
-    .filter((appointment) => appointment.date === isoDate && appointment.status !== 'cancelled')
+    .filter((appointment) => appointment.date === isoDate && isActiveAppointment(appointment.status))
     .sort((a, b) => a.time.localeCompare(b.time))
 }
 
@@ -55,7 +57,7 @@ export function getCustomerAppointments(data: WorkspaceData, customerId: string)
 export function getCustomerLastVisitDate(data: WorkspaceData, customer: Customer): string {
   const today = toIsoDate(new Date())
   const past = getCustomerAppointments(data, customer.id).find(
-    (appointment) => appointment.date <= today && appointment.status !== 'cancelled',
+    (appointment) => appointment.date <= today && isActiveAppointment(appointment.status),
   )
 
   return past?.date ?? customer.lastVisit
@@ -99,4 +101,16 @@ export function getConversationByCustomer(
 export function nowTimeDa(): string {
   const now = new Date()
   return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`
+}
+
+export function getPendingAppointments(data: WorkspaceData): Appointment[] {
+  return data.appointments
+    .filter((appointment) => appointment.status === 'pending')
+    .sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time))
+}
+
+export function getTimeOffByDate(data: WorkspaceData, isoDate: string): TimeOff[] {
+  return data.timeOff
+    .filter((item) => item.date === isoDate)
+    .sort((a, b) => a.start.localeCompare(b.start))
 }

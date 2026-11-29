@@ -28,7 +28,7 @@ export type Customer = {
   notes: string
 }
 
-export type AppointmentStatus = 'confirmed' | 'completed' | 'cancelled'
+export type AppointmentStatus = 'pending' | 'confirmed' | 'completed' | 'cancelled' | 'declined'
 
 export type Appointment = {
   id: string
@@ -39,6 +39,15 @@ export type Appointment = {
   time: string
   status: AppointmentStatus
   notes?: string
+}
+
+export type TimeOff = {
+  id: string
+  date: string
+  start: string
+  end: string
+  staffName: string | null
+  note: string
 }
 
 export type StaffMember = {
@@ -82,6 +91,7 @@ export type WorkspaceData = {
   services: Service[]
   customers: Customer[]
   appointments: Appointment[]
+  timeOff: TimeOff[]
   conversations: Conversation[]
   messages: Message[]
 }

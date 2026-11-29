@@ -8,14 +8,17 @@ import {
   openingHours,
   services,
   staff,
+  timeOff,
 } from '../data/demo'
 import { nowTimeDa } from '../data/selectors'
 import type {
+  Appointment,
   Business,
   ConversationHandler,
   MessageAuthor,
   OpeningHours,
   Service,
+  TimeOff,
   WorkspaceData,
 } from '../types'
 
@@ -26,6 +29,12 @@ type WorkspaceContextValue = {
   addService: (input: Omit<Service, 'id'>) => void
   updateService: (id: string, patch: Partial<Omit<Service, 'id'>>) => void
   deleteService: (id: string) => void
+  updateAppointment: (id: string, patch: Partial<Omit<Appointment, 'id'>>) => void
+  approveAppointment: (id: string) => void
+  declineAppointment: (id: string) => void
+  cancelAppointment: (id: string) => void
+  addTimeOff: (input: Omit<TimeOff, 'id'>) => void
+  deleteTimeOff: (id: string) => void
   sendMessage: (conversationId: string, body: string, author: MessageAuthor) => void
   setConversationHandler: (conversationId: string, handledBy: ConversationHandler) => void
 }
@@ -40,6 +49,7 @@ function cloneWorkspace(): WorkspaceData {
     services: services.map((item) => ({ ...item })),
     customers: customers.map((item) => ({ ...item })),
     appointments: appointments.map((item) => ({ ...item })),
+    timeOff: timeOff.map((item) => ({ ...item })),
     conversations: conversations.map((item) => ({ ...item })),
     messages: messages.map((item) => ({ ...item })),
   }
@@ -47,6 +57,14 @@ function cloneWorkspace(): WorkspaceData {
 
 function createId(prefix: string): string {
   return `${prefix}-${crypto.randomUUID()}`
+}
+
+function setStatus(
+  list: Appointment[],
+  id: string,
+  status: Appointment['status'],
+): Appointment[] {
+  return list.map((appointment) => (appointment.id === id ? { ...appointment, status } : appointment))
 }
 
 export function WorkspaceProvider({ children }: { children: ReactNode }) {
@@ -103,6 +121,47 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         setData((current) => ({
           ...current,
           services: current.services.filter((service) => service.id !== id),
+        }))
+      },
+      updateAppointment(id, patch) {
+        setData((current) => ({
+          ...current,
+          appointments: current.appointments.map((appointment) =>
+            appointment.id === id ? { ...appointment, ...patch } : appointment,
+          ),
+        }))
+      },
+      approveAppointment(id) {
+        setData((current) => ({
+          ...current,
+          appointments: setStatus(current.appointments, id, 'confirmed'),
+        }))
+      },
+      declineAppointment(id) {
+        setData((current) => ({
+          ...current,
+          appointments: setStatus(current.appointments, id, 'declined'),
+        }))
+      },
+      cancelAppointment(id) {
+        setData((current) => ({
+          ...current,
+          appointments: setStatus(current.appointments, id, 'cancelled'),
+        }))
+      },
+      addTimeOff(input) {
+        setData((current) => ({
+          ...current,
+          timeOff: [
+            ...current.timeOff,
+            { ...input, id: createId('off'), note: input.note.trim() },
+          ],
+        }))
+      },
+      deleteTimeOff(id) {
+        setData((current) => ({
+          ...current,
+          timeOff: current.timeOff.filter((item) => item.id !== id),
         }))
       },
       sendMessage(conversationId, body, author) {

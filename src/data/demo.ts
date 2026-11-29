@@ -8,6 +8,7 @@ import type {
   OpeningHours,
   Service,
   StaffMember,
+  TimeOff,
 } from '../types'
 
 const d = (offset: number) => toIsoDate(addDays(new Date(), offset))
@@ -505,6 +506,41 @@ export const appointments: Appointment[] = [
     time: '11:00',
     status: 'confirmed',
   },
+  {
+    id: 'apt-r1',
+    customerId: 'cus-13',
+    serviceId: 'svc-dameklip',
+    staffName: 'Mette',
+    date: d(1),
+    time: '13:30',
+    status: 'pending',
+    notes: 'Booket online.',
+  },
+  {
+    id: 'apt-r2',
+    customerId: 'cus-14',
+    serviceId: 'svc-farve',
+    staffName: 'Sofie',
+    date: d(2),
+    time: '13:00',
+    status: 'pending',
+    notes: 'Booket online. Ønsker en lidt mørkere tone end sidst.',
+  },
+  {
+    id: 'apt-r3',
+    customerId: 'cus-15',
+    serviceId: 'svc-herreklip',
+    staffName: 'Mette',
+    date: d(4),
+    time: '14:00',
+    status: 'pending',
+    notes: 'Booket online.',
+  },
+]
+
+export const timeOff: TimeOff[] = [
+  { id: 'off-1', date: d(2), start: '12:00', end: '12:30', staffName: null, note: 'Frokost' },
+  { id: 'off-2', date: d(3), start: '16:00', end: '18:00', staffName: 'Mette', note: 'Tandlæge' },
 ]
 
 export const conversations: Conversation[] = [

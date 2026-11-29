@@ -1,11 +1,22 @@
-import { useEffect, useMemo, useState } from 'react'
-import { Link, Navigate, useParams } from 'react-router-dom'
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from 'react'
+import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import {
   displayStaffName,
   getAppointment,
   getAppointmentsByDate,
   getCustomer,
+  getPendingAppointments,
   getService,
+  getTimeOffByDate,
 } from '../data/selectors'
 import {
   addDays,
@@ -13,6 +24,7 @@ import {
   formatCurrencyDkk,
   formatDuration,
   formatLongDateDa,
+  formatShortDateDa,
   formatWeekRangeDa,
   formatWeekdayShortDa,
   getWeekDays,
@@ -22,24 +34,36 @@ import {
   toIsoDate,
 } from '../lib/dates'
 import { formatHourLabel, getVisibleHourRange } from '../lib/hours'
+import { firstName } from '../lib/names'
+import {
+  appointmentSpan,
+  assignLanes,
+  findConflicts,
+  timeOffSpan,
+  type Lane,
+  type Span,
+} from '../lib/schedule'
 import { formatAppointmentStatus } from '../lib/status'
 import { useWorkspace } from '../store/WorkspaceProvider'
 import type { Appointment, OpeningHours } from '../types'
 
-const HOUR_HEIGHT = 80
-const UNKNOWN_DURATION = 60
+const MIN_HOUR_HEIGHT = 44
+const MAX_HOUR_HEIGHT = 120
+const BOTTOM_GAP = 36
 
 type HourRange = ReturnType<typeof getVisibleHourRange>
 
-function blockStyle(appointment: Appointment, durationMinutes: number, range: HourRange) {
-  const start = timeToMinutes(appointment.time)
-  const top = ((start - range.startMinutes) / 60) * HOUR_HEIGHT
-  const height = (durationMinutes / 60) * HOUR_HEIGHT
-  const maxHeight = ((range.endMinutes - start) / 60) * HOUR_HEIGHT
+function blockStyle(span: Span, range: HourRange, lane: Lane | undefined, hourHeight: number) {
+  const start = Math.max(span.start, range.startMinutes)
+  const end = Math.min(span.end, range.endMinutes)
+  const lanes = lane?.lanes ?? 1
+  const index = lane?.lane ?? 0
 
   return {
-    top: `${top}px`,
-    height: `${Math.max(0, Math.min(height, maxHeight))}px`,
+    top: `${((start - range.startMinutes) / 60) * hourHeight}px`,
+    height: `${Math.max(0, ((end - start) / 60) * hourHeight)}px`,
+    left: `calc(${(index / lanes) * 100}% + 6px)`,
+    width: `calc(${100 / lanes}% - 12px)`,
   }
 }
 
@@ -63,39 +87,188 @@ function closedBands(hours: OpeningHours | undefined, range: HourRange) {
   return bands
 }
 
+function weekdayIndex(isoDate: string): number {
+  return (parseIsoDate(isoDate).getDay() + 6) % 7
+}
+
+function Modal({
+  label,
+  onClose,
+  children,
+}: {
+  label: string
+  onClose: () => void
+  children: ReactNode
+}) {
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        onClose()
+      }
+    }
+
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onClose])
+
+  return (
+    <div className="modal-backdrop" onClick={onClose}>
+      <section
+        className="panel modal"
+        role="dialog"
+        aria-modal="true"
+        aria-label={label}
+        onClick={(event) => event.stopPropagation()}
+      >
+        {children}
+      </section>
+    </div>
+  )
+}
+
+function CheckIcon() {
+  return (
+    <svg viewBox="0 0 16 16" aria-hidden="true">
+      <path
+        d="M3.5 8.5l3 3 6-7"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  )
+}
+
+function CrossIcon() {
+  return (
+    <svg viewBox="0 0 16 16" aria-hidden="true">
+      <path
+        d="M4.5 4.5l7 7m0-7l-7 7"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+      />
+    </svg>
+  )
+}
+
+function DecisionButtons({
+  appointment,
+  labeled,
+  onDecided,
+}: {
+  appointment: Appointment
+  labeled?: boolean
+  onDecided?: () => void
+}) {
+  const { data, approveAppointment, declineAppointment } = useWorkspace()
+  const name = getCustomer(data, appointment.customerId)?.name ?? 'kunden'
+
+  return (
+    <div className={`decision${labeled ? ' decision--labeled' : ''}`}>
+      <button
+        type="button"
+        className="decision__button decision__button--approve"
+        title="Godkend"
+        aria-label={`Godkend booking fra ${name}`}
+        onClick={(event) => {
+          event.preventDefault()
+          event.stopPropagation()
+          approveAppointment(appointment.id)
+          onDecided?.()
+        }}
+      >
+        <CheckIcon />
+        {labeled ? <span>Godkend</span> : null}
+      </button>
+      <button
+        type="button"
+        className="decision__button decision__button--decline"
+        title="Afvis"
+        aria-label={`Afvis booking fra ${name}`}
+        onClick={(event) => {
+          event.preventDefault()
+          event.stopPropagation()
+          declineAppointment(appointment.id)
+          onDecided?.()
+        }}
+      >
+        <CrossIcon />
+        {labeled ? <span>Afvis</span> : null}
+      </button>
+    </div>
+  )
+}
+
 export function CalendarPage() {
   const { appointmentId } = useParams()
-  const { data } = useWorkspace()
+  const { data, deleteTimeOff } = useWorkspace()
   const selected = appointmentId ? getAppointment(data, appointmentId) : undefined
-  const range = useMemo(
-    () => getVisibleHourRange(data.openingHours),
-    [data.openingHours],
-  )
+  const pending = getPendingAppointments(data)
+  const [showTimeOffForm, setShowTimeOffForm] = useState(false)
+  const [hourHeight, setHourHeight] = useState(64)
+  const scrollRef = useRef<HTMLDivElement>(null)
+  const hourCount = getVisibleHourRange(data.openingHours).hours.length
+
+  // Kalenderen fylder præcis resten af skærmen, så man ikke skal scrolle op og ned.
+  useLayoutEffect(() => {
+    const element = scrollRef.current
+    if (!element) {
+      return
+    }
+
+    function measure() {
+      if (!element) {
+        return
+      }
+
+      const top = element.getBoundingClientRect().top + window.scrollY
+      const head = element.querySelector<HTMLElement>('.week-day-head')?.offsetHeight ?? 56
+      const scrollbar = element.offsetHeight - element.clientHeight
+      const available = window.innerHeight - top - head - scrollbar - BOTTOM_GAP
+      const next = Math.floor(available / Math.max(hourCount, 1))
+      setHourHeight(Math.min(MAX_HOUR_HEIGHT, Math.max(MIN_HOUR_HEIGHT, next)))
+    }
+
+    measure()
+    const observer = new ResizeObserver(measure)
+    if (element.parentElement?.parentElement) {
+      observer.observe(element.parentElement.parentElement)
+    }
+    window.addEventListener('resize', measure)
+    return () => {
+      observer.disconnect()
+      window.removeEventListener('resize', measure)
+    }
+  }, [hourCount])
+  const range = useMemo(() => getVisibleHourRange(data.openingHours), [data.openingHours])
 
   const [weekStart, setWeekStart] = useState(() =>
     startOfWeek(selected ? parseIsoDate(selected.date) : new Date()),
   )
 
-  useEffect(() => {
-    if (!appointmentId) {
-      return
-    }
+  const selectedDate = selected?.date
 
-    const appointment = getAppointment(data, appointmentId)
-    if (appointment) {
-      setWeekStart(startOfWeek(parseIsoDate(appointment.date)))
+  useEffect(() => {
+    if (selectedDate) {
+      setWeekStart(startOfWeek(parseIsoDate(selectedDate)))
     }
-  }, [appointmentId, data])
+  }, [appointmentId, selectedDate])
 
   const days = useMemo(() => getWeekDays(weekStart), [weekStart])
   const today = toIsoDate(new Date())
+  const weekFirst = toIsoDate(days[0])
+  const weekLast = toIsoDate(days[6])
 
   if (appointmentId && !selected) {
     return <Navigate to="/kalender" replace />
   }
 
   return (
-    <div className="stack stack--wide">
+    <div className="stack stack--wide calendar-page">
       <header className="page-header page-header--split">
         <div>
           <p className="eyebrow">Kalender</p>
@@ -123,15 +296,36 @@ export function CalendarPage() {
           >
             Næste uge
           </button>
+          <button
+            type="button"
+            className="primary-button"
+            onClick={() => setShowTimeOffForm(true)}
+          >
+            Tilføj fri
+          </button>
         </div>
       </header>
 
+      {showTimeOffForm ? (
+        <TimeOffForm
+          defaultDate={today >= weekFirst && today <= weekLast ? today : weekFirst}
+          onDone={(date) => {
+            setShowTimeOffForm(false)
+            if (date) {
+              setWeekStart(startOfWeek(parseIsoDate(date)))
+            }
+          }}
+        />
+      ) : null}
+
+      {pending.length > 0 ? <PendingStrip pending={pending} /> : null}
+
       <section className="panel panel--flush">
-        <div className="week-scroll">
+        <div className="week-scroll" ref={scrollRef}>
           <div
             className="week-grid"
             style={{
-              ['--hour-height' as string]: `${HOUR_HEIGHT}px`,
+              ['--hour-height' as string]: `${hourHeight}px`,
               ['--hour-count' as string]: String(range.hours.length),
             }}
           >
@@ -139,8 +333,7 @@ export function CalendarPage() {
             {days.map((day) => {
               const iso = toIsoDate(day)
               const isToday = iso === today
-              const weekday = (day.getDay() + 6) % 7
-              const hours = data.openingHours[weekday]
+              const hours = data.openingHours[weekdayIndex(iso)]
               const isClosed = hours?.closed ?? false
 
               return (
@@ -168,16 +361,20 @@ export function CalendarPage() {
 
             {days.map((day) => {
               const iso = toIsoDate(day)
-              const weekday = (day.getDay() + 6) % 7
-              const hours = data.openingHours[weekday]
+              const hours = data.openingHours[weekdayIndex(iso)]
               const isClosed = hours?.closed ?? false
               const dayAppointments = getAppointmentsByDate(data, iso)
+              const dayTimeOff = getTimeOffByDate(data, iso)
+              const lanes = assignLanes([
+                ...dayAppointments.map((item) => ({
+                  key: item.id,
+                  span: appointmentSpan(data, item),
+                })),
+                ...dayTimeOff.map((item) => ({ key: item.id, span: timeOffSpan(item) })),
+              ])
 
               return (
-                <div
-                  key={iso}
-                  className={`week-day${isClosed ? ' week-day--closed' : ''}`}
-                >
+                <div key={iso} className={`week-day${isClosed ? ' week-day--closed' : ''}`}>
                   {range.hours.map((hour) => (
                     <div key={hour} className="week-day__line" />
                   ))}
@@ -186,28 +383,64 @@ export function CalendarPage() {
                       key={`${iso}-${band.top}`}
                       className="week-day__off"
                       style={{
-                        top: `${((band.top - range.startMinutes) / 60) * HOUR_HEIGHT}px`,
-                        height: `${(band.height / 60) * HOUR_HEIGHT}px`,
+                        top: `${((band.top - range.startMinutes) / 60) * hourHeight}px`,
+                        height: `${(band.height / 60) * hourHeight}px`,
                       }}
                     />
+                  ))}
+                  {dayTimeOff.map((item) => (
+                    <div
+                      key={item.id}
+                      className="off-block"
+                      style={blockStyle(timeOffSpan(item), range, lanes.get(item.id), hourHeight)}
+                    >
+                      <span className="appt-block__time">
+                        {item.start}–{item.end}
+                      </span>
+                      <span className="appt-block__title">{item.note || 'Fri'}</span>
+                      {item.staffName ? (
+                        <span className="appt-block__meta">{item.staffName}</span>
+                      ) : null}
+                      <button
+                        type="button"
+                        className="off-block__remove"
+                        title="Fjern fri"
+                        aria-label={`Fjern fri ${item.start}–${item.end}`}
+                        onClick={() => deleteTimeOff(item.id)}
+                      >
+                        <CrossIcon />
+                      </button>
+                    </div>
                   ))}
                   {dayAppointments.map((appointment) => {
                     const customer = getCustomer(data, appointment.customerId)
                     const service = getService(data, appointment.serviceId)
-                    const duration = service?.durationMinutes ?? UNKNOWN_DURATION
                     const isSelected = appointment.id === selected?.id
+                    const isPending = appointment.status === 'pending'
 
                     return (
-                      <Link
+                      <div
                         key={appointment.id}
-                        to={`/kalender/${appointment.id}`}
-                        className={`appt-block${isSelected ? ' appt-block--selected' : ''}`}
-                        style={blockStyle(appointment, duration, range)}
+                        className={`appt-block${isSelected ? ' appt-block--selected' : ''}${
+                          isPending ? ' appt-block--pending' : ''
+                        }`}
+                        style={blockStyle(
+                          appointmentSpan(data, appointment),
+                          range,
+                          lanes.get(appointment.id),
+                          hourHeight,
+                        )}
                       >
-                        <span className="appt-block__time">{appointment.time}</span>
-                        <span className="appt-block__title">{customer?.name}</span>
-                        <span className="appt-block__meta">{service?.name ?? 'Ydelse'}</span>
-                      </Link>
+                        <Link
+                          to={`/kalender/${appointment.id}`}
+                          className="appt-block__link"
+                          title={`${appointment.time} · ${customer?.name ?? ''} · ${service?.name ?? ''}${
+                            isPending ? ' · Afventer godkendelse' : ''
+                          }`}
+                        >
+                          <span className="appt-block__title">{customer?.name}</span>
+                        </Link>
+                      </div>
                     )
                   })}
                 </div>
@@ -217,73 +450,372 @@ export function CalendarPage() {
         </div>
       </section>
 
-      {selected ? <AppointmentDetails appointment={selected} /> : null}
+      {selected ? <AppointmentModal key={selected.id} appointment={selected} /> : null}
     </div>
   )
 }
 
-function AppointmentDetails({ appointment }: { appointment: Appointment }) {
+function PendingStrip({ pending }: { pending: Appointment[] }) {
   const { data } = useWorkspace()
+
+  return (
+    <section className="pending-strip" aria-label="Nye bookinger">
+      <p className="pending-strip__label">
+        Nye bookinger
+        <span className="pending-strip__count">{pending.length}</span>
+      </p>
+      <ul className="pending-strip__list">
+        {pending.map((appointment) => {
+          const customer = getCustomer(data, appointment.customerId)
+          const service = getService(data, appointment.serviceId)
+          const hasConflict = findConflicts(data, appointment).length > 0
+
+          return (
+            <li key={appointment.id} className="pending-card">
+              <Link to={`/kalender/${appointment.id}`} className="pending-card__body">
+                <span className="pending-card__name">{customer?.name}</span>
+                <span className="pending-card__meta">
+                  {formatShortDateDa(appointment.date)} {appointment.time} ·{' '}
+                  {service?.name ?? 'Ydelse'}
+                </span>
+                {hasConflict ? <span className="pending-card__warn">Overlapper</span> : null}
+              </Link>
+              <DecisionButtons appointment={appointment} />
+            </li>
+          )
+        })}
+      </ul>
+    </section>
+  )
+}
+
+function AppointmentModal({ appointment }: { appointment: Appointment }) {
+  const { data, cancelAppointment } = useWorkspace()
+  const navigate = useNavigate()
+  const [editing, setEditing] = useState(false)
+  const close = useCallback(() => navigate('/kalender'), [navigate])
+
   const customer = getCustomer(data, appointment.customerId)
   const service = getService(data, appointment.serviceId)
   const endTime = service
     ? addMinutesToTime(appointment.time, service.durationMinutes)
     : appointment.time
+  const isPending = appointment.status === 'pending'
+  const canEdit = isPending || appointment.status === 'confirmed'
 
   return (
-    <section className="panel">
-      <div className="panel__header">
-        <h2>Aftale</h2>
-        <Link to="/kalender" className="text-link">
-          Luk
-        </Link>
+    <Modal label={isPending ? 'Ny booking' : 'Aftale'} onClose={close}>
+        <div className="panel__header">
+          <h2>
+            {isPending ? 'Ny booking' : 'Aftale'}
+            {isPending ? <span className="pending-tag">Afventer godkendelse</span> : null}
+          </h2>
+          <button type="button" className="text-link text-button" onClick={close}>
+            Luk
+          </button>
+        </div>
+
+        {editing ? (
+          <AppointmentEditForm appointment={appointment} onDone={() => setEditing(false)} />
+        ) : (
+          <>
+            <dl className="details">
+              <div>
+                <dt>Dato</dt>
+                <dd>{formatLongDateDa(parseIsoDate(appointment.date))}</dd>
+              </div>
+              <div>
+                <dt>Tid</dt>
+                <dd>
+                  {appointment.time}–{endTime}
+                </dd>
+              </div>
+              <div>
+                <dt>Kunde</dt>
+                <dd>
+                  <Link
+                    to={`/kunder/${appointment.customerId}`}
+                    className="text-link text-link--ink"
+                  >
+                    {customer?.name}
+                  </Link>
+                </dd>
+              </div>
+              <div>
+                <dt>Ydelse</dt>
+                <dd>{service?.name ?? 'Ydelse slettet'}</dd>
+              </div>
+              <div>
+                <dt>Varighed</dt>
+                <dd>{service ? formatDuration(service.durationMinutes) : '—'}</dd>
+              </div>
+              <div>
+                <dt>Pris</dt>
+                <dd>{service ? formatCurrencyDkk(service.priceDkk) : '—'}</dd>
+              </div>
+              <div>
+                <dt>Medarbejder</dt>
+                <dd>{displayStaffName(data, appointment.staffName)}</dd>
+              </div>
+              <div>
+                <dt>Status</dt>
+                <dd>{formatAppointmentStatus(appointment.status)}</dd>
+              </div>
+              <div>
+                <dt>Note fra kunden</dt>
+                <dd className={appointment.notes ? undefined : 'muted'}>
+                  {appointment.notes || 'Ingen note'}
+                </dd>
+              </div>
+            </dl>
+            {canEdit ? (
+              <div className="detail-actions">
+                {isPending ? (
+                  <DecisionButtons appointment={appointment} labeled onDecided={close} />
+                ) : null}
+                <button type="button" className="ghost-button" onClick={() => setEditing(true)}>
+                  Rediger
+                </button>
+                {appointment.status === 'confirmed' ? (
+                  <button
+                    type="button"
+                    className="ghost-button ghost-button--danger"
+                    onClick={() => {
+                      if (window.confirm(`Aflys aftalen med ${customer?.name ?? 'kunden'}?`)) {
+                        cancelAppointment(appointment.id)
+                        close()
+                      }
+                    }}
+                  >
+                    Aflys aftale
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
+          </>
+        )}
+    </Modal>
+  )
+}
+
+function AppointmentEditForm({
+  appointment,
+  onDone,
+}: {
+  appointment: Appointment
+  onDone: () => void
+}) {
+  const { data, updateAppointment } = useWorkspace()
+  const [date, setDate] = useState(appointment.date)
+  const [time, setTime] = useState(appointment.time)
+  const [serviceId, setServiceId] = useState(appointment.serviceId)
+  const [staffName, setStaffName] = useState(
+    firstName(displayStaffName(data, appointment.staffName)),
+  )
+  const [notes, setNotes] = useState(appointment.notes ?? '')
+
+  const conflicts =
+    date && time ? findConflicts(data, { id: appointment.id, date, time, serviceId, staffName }) : []
+  const step = data.business.bookingIntervalMinutes * 60
+
+  function handleSubmit(event: FormEvent) {
+    event.preventDefault()
+    if (!date || !time) {
+      return
+    }
+
+    updateAppointment(appointment.id, {
+      date,
+      time,
+      serviceId,
+      staffName,
+      notes: notes.trim() || undefined,
+    })
+    onDone()
+  }
+
+  return (
+    <form className="edit-form" onSubmit={handleSubmit}>
+      <div className="field-row">
+        <label className="field">
+          Dato
+          <input
+            type="date"
+            value={date}
+            onChange={(event) => setDate(event.target.value)}
+            required
+          />
+        </label>
+        <label className="field">
+          Tidspunkt
+          <input
+            type="time"
+            value={time}
+            step={step}
+            onChange={(event) => setTime(event.target.value)}
+            required
+          />
+        </label>
       </div>
-      <dl className="details">
-        <div>
-          <dt>Dato</dt>
-          <dd>{formatLongDateDa(parseIsoDate(appointment.date))}</dd>
+      <div className="field-row">
+        <label className="field">
+          Ydelse
+          <select value={serviceId} onChange={(event) => setServiceId(event.target.value)}>
+            {data.services.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.name} · {formatDuration(item.durationMinutes)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="field">
+          Medarbejder
+          <select value={staffName} onChange={(event) => setStaffName(event.target.value)}>
+            {data.staff.map((member) => (
+              <option key={member.id} value={firstName(member.name)}>
+                {member.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <label className="field">
+        Note
+        <textarea rows={3} value={notes} onChange={(event) => setNotes(event.target.value)} />
+      </label>
+      {conflicts.length > 0 ? (
+        <p className="conflict-note">Overlapper med {conflicts.join(', ')}</p>
+      ) : null}
+      <div className="form-actions">
+        <button type="button" className="ghost-button" onClick={onDone}>
+          Annuller
+        </button>
+        <button type="submit" className="primary-button">
+          Gem ændringer
+        </button>
+      </div>
+    </form>
+  )
+}
+
+function TimeOffForm({
+  defaultDate,
+  onDone,
+}: {
+  defaultDate: string
+  onDone: (date?: string) => void
+}) {
+  const { data, addTimeOff } = useWorkspace()
+  const [date, setDate] = useState(defaultDate)
+  const [allDay, setAllDay] = useState(false)
+  const [start, setStart] = useState('12:00')
+  const [end, setEnd] = useState('13:00')
+  const [staffName, setStaffName] = useState('')
+  const [note, setNote] = useState('')
+  const step = data.business.bookingIntervalMinutes * 60
+  const invalid = !allDay && (!start || !end || timeToMinutes(end) <= timeToMinutes(start))
+
+  function handleSubmit(event: FormEvent) {
+    event.preventDefault()
+    if (!date || invalid) {
+      return
+    }
+
+    const range = getVisibleHourRange(data.openingHours)
+    const dayHours = data.openingHours[weekdayIndex(date)]
+    const dayOpen = dayHours && !dayHours.closed
+    addTimeOff({
+      date,
+      start: allDay ? (dayOpen ? dayHours.open : formatHourLabel(range.startHour)) : start,
+      end: allDay ? (dayOpen ? dayHours.close : formatHourLabel(range.endHour)) : end,
+      staffName: staffName || null,
+      note: note.trim() || (allDay ? 'Fri hele dagen' : 'Fri'),
+    })
+    onDone(date)
+  }
+
+  return (
+    <Modal label="Tilføj fri" onClose={() => onDone()}>
+      <div className="panel__header">
+        <h2>Tilføj fri</h2>
+        <button type="button" className="text-link text-button" onClick={() => onDone()}>
+          Luk
+        </button>
+      </div>
+      <form className="edit-form" onSubmit={handleSubmit}>
+        <div className="field-row">
+          <label className="field">
+            Dato
+            <input
+              type="date"
+              value={date}
+              onChange={(event) => setDate(event.target.value)}
+              required
+            />
+          </label>
+          <label className="field">
+            Gælder for
+            <select value={staffName} onChange={(event) => setStaffName(event.target.value)}>
+              <option value="">Hele salonen</option>
+              {data.staff.map((member) => (
+                <option key={member.id} value={firstName(member.name)}>
+                  {member.name}
+                </option>
+              ))}
+            </select>
+          </label>
         </div>
-        <div>
-          <dt>Tid</dt>
-          <dd>
-            {appointment.time}–{endTime}
-          </dd>
-        </div>
-        <div>
-          <dt>Kunde</dt>
-          <dd>
-            <Link to={`/kunder/${appointment.customerId}`} className="text-link text-link--ink">
-              {customer?.name}
-            </Link>
-          </dd>
-        </div>
-        <div>
-          <dt>Ydelse</dt>
-          <dd>{service?.name ?? 'Ydelse slettet'}</dd>
-        </div>
-        <div>
-          <dt>Varighed</dt>
-          <dd>{service ? formatDuration(service.durationMinutes) : '—'}</dd>
-        </div>
-        <div>
-          <dt>Pris</dt>
-          <dd>{service ? formatCurrencyDkk(service.priceDkk) : '—'}</dd>
-        </div>
-        <div>
-          <dt>Medarbejder</dt>
-          <dd>{displayStaffName(data, appointment.staffName)}</dd>
-        </div>
-        <div>
-          <dt>Status</dt>
-          <dd>{formatAppointmentStatus(appointment.status)}</dd>
-        </div>
-        {appointment.notes ? (
-          <div>
-            <dt>Note</dt>
-            <dd>{appointment.notes}</dd>
+        <label className="checkbox-field">
+          <input
+            type="checkbox"
+            checked={allDay}
+            onChange={(event) => setAllDay(event.target.checked)}
+          />
+          Hele dagen
+        </label>
+        {allDay ? null : (
+          <div className="field-row">
+            <label className="field">
+              Fra
+              <input
+                type="time"
+                value={start}
+                step={step}
+                onChange={(event) => setStart(event.target.value)}
+                required
+              />
+            </label>
+            <label className="field">
+              Til
+              <input
+                type="time"
+                value={end}
+                step={step}
+                onChange={(event) => setEnd(event.target.value)}
+                required
+              />
+            </label>
           </div>
-        ) : null}
-      </dl>
-    </section>
+        )}
+        <label className="field">
+          Note (valgfri)
+          <input
+            type="text"
+            value={note}
+            placeholder="Fx frokost, ferie, lægetid"
+            onChange={(event) => setNote(event.target.value)}
+          />
+        </label>
+        {invalid ? <p className="conflict-note">Sluttid skal være efter starttid.</p> : null}
+        <div className="form-actions">
+          <button type="button" className="ghost-button" onClick={() => onDone()}>
+            Annuller
+          </button>
+          <button type="submit" className="primary-button" disabled={invalid}>
+            Gem fri
+          </button>
+        </div>
+      </form>
+    </Modal>
   )
 }
