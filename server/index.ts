@@ -118,20 +118,29 @@ app.post('/api/auth/login', async (req, res) => {
   res.json({ ok: true })
 })
 
-// Nye saloner opretter sig selv her. På Railway kræves koden i SIGNUP_CODE,
-// så kun dem, I giver koden, kan oprette en salon. Uden SIGNUP_CODE er oprettelse slået fra i produktion.
+// Nye virksomheder opretter sig selv her. På Railway kræves en invitationskode fra SIGNUP_CODE,
+// så kun dem, I giver en kode, kan oprette sig. SIGNUP_CODE kan rumme flere koder adskilt af komma
+// (fx én pr. kunde). Uden SIGNUP_CODE er oprettelse slået fra i produktion.
+function signupCodes(): string[] {
+  return (process.env.SIGNUP_CODE ?? '')
+    .split(',')
+    .map((code) => code.trim())
+    .filter(Boolean)
+}
+
 app.get('/api/auth/signup', (_req, res) => {
-  const code = process.env.SIGNUP_CODE
-  res.json({ enabled: Boolean(code) || !isProduction, codeRequired: Boolean(code) })
+  const codes = signupCodes()
+  res.json({ enabled: codes.length > 0 || !isProduction, codeRequired: codes.length > 0 })
 })
 
 app.post('/api/auth/signup', async (req, res) => {
-  const code = process.env.SIGNUP_CODE
-  if (!code && isProduction) {
+  const codes = signupCodes()
+  if (codes.length === 0 && isProduction) {
     res.status(403).json({ error: 'Oprettelse af nye virksomheder er slået fra.' })
     return
   }
-  if (code && req.body?.code !== code) {
+  const given = typeof req.body?.code === 'string' ? req.body.code.trim() : ''
+  if (codes.length > 0 && !codes.includes(given)) {
     res.status(403).json({ error: 'Forkert invitationskode.' })
     return
   }
