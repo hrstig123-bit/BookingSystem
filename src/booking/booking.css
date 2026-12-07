@@ -404,3 +404,71 @@
   color: #6b6b6b;
   margin-top: -2px;
 }
+
+.bk-consent {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 14px;
+  line-height: 1.45;
+  cursor: pointer;
+}
+
+.bk-consent input {
+  width: 20px;
+  height: 20px;
+  margin-top: 1px;
+  flex-shrink: 0;
+  accent-color: #111;
+}
+
+.bk-consent.has-error span {
+  color: #b42318;
+}
+
+.bk-link {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.bk-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: rgb(17 17 17 / 0.4);
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  overflow-y: auto;
+}
+
+.bk-modal__card {
+  width: min(620px, 100%);
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.bk-policy h3 {
+  font-size: 15px;
+  font-weight: 600;
+  margin-top: 16px;
+}
+
+.bk-policy p {
+  margin-top: 4px;
+  font-size: 14px;
+  line-height: 1.55;
+  color: #3d3d3d;
+}
+
+.bk-policy a {
+  color: inherit;
+}

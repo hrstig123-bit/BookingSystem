@@ -8,6 +8,7 @@ import {
   parseIsoDate,
   toIsoDate,
 } from '../lib/dates'
+import { PrivacyPolicyModal } from './PrivacyPolicy'
 import { bookingApi, bookingEndTime } from './api'
 import { openingForDate } from './slots'
 import {
@@ -94,6 +95,8 @@ export function BookingPage() {
   const [showErrors, setShowErrors] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [submitError, setSubmitError] = useState<string | null>(null)
+  const [acceptedPrivacy, setAcceptedPrivacy] = useState(false)
+  const [showPolicy, setShowPolicy] = useState(false)
   const [confirmation, setConfirmation] = useState<BookingConfirmation | null>(null)
 
   const [slotsState, setSlotsState] = useState<{
@@ -215,7 +218,7 @@ export function BookingPage() {
   async function submit(event: FormEvent) {
     event.preventDefault()
     setShowErrors(true)
-    if (!service || !date || !time || Object.keys(contactErrors).length > 0) {
+    if (!service || !date || !time || Object.keys(contactErrors).length > 0 || !acceptedPrivacy) {
       return
     }
 
@@ -231,6 +234,7 @@ export function BookingPage() {
         lastName: contact.lastName.trim(),
         ...splitReach(contact.reach),
         notes: contact.notes.trim(),
+        acceptedPrivacy,
       })
       setConfirmation(result)
       setStep('done')
@@ -451,11 +455,31 @@ export function BookingPage() {
                 onChange={(event) => setContact({ ...contact, notes: event.target.value })}
               />
             </label>
+            <label className={`bk-consent${showErrors && !acceptedPrivacy ? ' has-error' : ''}`}>
+              <input
+                type="checkbox"
+                checked={acceptedPrivacy}
+                onChange={(event) => setAcceptedPrivacy(event.target.checked)}
+              />
+              <span>
+                Jeg har læst og accepterer{' '}
+                <button type="button" className="bk-link" onClick={() => setShowPolicy(true)}>
+                  privatlivspolitikken
+                </button>
+              </span>
+            </label>
+            {showErrors && !acceptedPrivacy ? (
+              <span className="bk-field__error">Sæt flueben ved privatlivspolitikken for at booke.</span>
+            ) : null}
             <button type="submit" className="bk-submit" disabled={submitting}>
               {submitting ? 'Booker…' : 'Bekræft booking'}
             </button>
           </form>
         </section>
+      ) : null}
+
+      {showPolicy && business ? (
+        <PrivacyPolicyModal business={business} onClose={() => setShowPolicy(false)} />
       ) : null}
 
       {step === 'done' && confirmation ? (

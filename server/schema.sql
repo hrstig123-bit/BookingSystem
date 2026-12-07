@@ -133,3 +133,6 @@ alter table businesses add column if not exists customer_key text;
 
 -- Opsætningsguiden: hvornår virksomheden har gennemført (eller sprunget) guiden over.
 alter table businesses add column if not exists onboarded_at timestamptz;
+
+-- Hvornår kunden satte flueben ved privatlivspolitikken på bookingsiden.
+alter table appointments add column if not exists privacy_accepted_at timestamptz;

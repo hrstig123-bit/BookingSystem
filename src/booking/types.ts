@@ -55,6 +55,8 @@ export type BookingRequest = SlotQuery & {
   phone: string
   email: string
   notes: string
+  /** Kunden har sat flueben ved privatlivspolitikken. */
+  acceptedPrivacy: boolean
 }
 
 export type BookingConfirmation = {

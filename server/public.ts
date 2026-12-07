@@ -243,6 +243,10 @@ publicRouter.post('/businesses/:slug/bookings', async (req, res) => {
     fail(res, 400, 'Skriv dit navn.')
     return
   }
+  if (body.acceptedPrivacy !== true) {
+    fail(res, 400, 'Sæt flueben ved privatlivspolitikken for at booke.')
+    return
+  }
   if (!phone && !email) {
     fail(res, 400, 'Skriv mindst ét af dem: telefonnummer eller mailadresse.')
     return
@@ -316,8 +320,9 @@ publicRouter.post('/businesses/:slug/bookings', async (req, res) => {
 
     const id = randomUUID()
     await db.query(
-      `insert into appointments (id, business_id, customer_id, service_id, staff_name, date, time, status, notes)
-       values ($1, $2, $3, $4, $5, $6, $7, 'pending', $8)`,
+      `insert into appointments
+         (id, business_id, customer_id, service_id, staff_name, date, time, status, notes, privacy_accepted_at)
+       values ($1, $2, $3, $4, $5, $6, $7, 'pending', $8, now())`,
       [id, found.id, customerId, serviceId, firstName(employee.name), date, time, notes || 'Booket online.'],
     )
 
