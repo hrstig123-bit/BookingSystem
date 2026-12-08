@@ -127,8 +127,10 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   // hentes data forfra, så skærmen altid viser det, der faktisk er gemt.
   // Gemninger sendes én ad gangen i den rækkefølge, de sker (fx ny kunde før aftalen).
   const queue = useRef<Promise<unknown>>(Promise.resolve())
+  const saveCount = useRef(0)
   const save = useCallback(
     (send: () => Promise<unknown>) => {
+      saveCount.current += 1
       const request = queue.current.then(send)
       queue.current = request.catch(() => undefined)
       request.catch((error: unknown) => {
@@ -147,6 +149,47 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     },
     [reload],
   )
+
+  // Henter nye bookinger fra bookingsiden i baggrunden, så kalenderen ikke skal genindlæses.
+  // Venter til egne ændringer er gemt, og bruger kun svaret, hvis man ikke har ændret noget imens.
+  const isReady = state.status === 'ready'
+  useEffect(() => {
+    if (!isReady) {
+      return
+    }
+
+    let busy = false
+    async function refresh() {
+      if (busy || document.visibilityState !== 'visible') {
+        return
+      }
+      busy = true
+      try {
+        await queue.current
+        const before = saveCount.current
+        const data = await api.get<WorkspaceData>('/api/workspace')
+        if (saveCount.current === before) {
+          setState((current) => (current.status === 'ready' ? { status: 'ready', data } : current))
+        }
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 401) {
+          setState({ status: 'signed-out' })
+        }
+        // Andre fejl (fx ingen net) ignoreres – vi prøver igen næste gang.
+      } finally {
+        busy = false
+      }
+    }
+
+    const timer = window.setInterval(refresh, 60_000)
+    document.addEventListener('visibilitychange', refresh)
+    window.addEventListener('focus', refresh)
+    return () => {
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', refresh)
+      window.removeEventListener('focus', refresh)
+    }
+  }, [isReady])
 
   const update = useCallback((fn: (current: WorkspaceData) => WorkspaceData) => {
     setState((current) => (current.status === 'ready' ? { status: 'ready', data: fn(current.data) } : current))

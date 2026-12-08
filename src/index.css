@@ -415,7 +415,8 @@ a.list-row:hover,
 }
 
 .week-scroll {
-  overflow-x: auto;
+  overflow: auto;
+  overscroll-behavior: contain;
 }
 
 .week-grid {
@@ -435,6 +436,15 @@ a.list-row:hover,
   display: flex;
   flex-direction: column;
   gap: 2px;
+}
+
+/* Ugedagene bliver stående øverst, når man har zoomet ind og scroller. */
+.week-grid__gutter,
+.week-day-head {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: var(--surface);
 }
 
 .week-day-head--today .week-day-head__date {
@@ -475,6 +485,11 @@ a.list-row:hover,
   color: var(--ink);
   font-size: 12px;
   font-weight: 500;
+}
+
+.week-hours__slot:first-child span {
+  transform: none;
+  top: 3px;
 }
 
 .week-hours__slot span {
@@ -1002,6 +1017,96 @@ p.muted {
 .appt-block__title {
   font-size: 12px;
   font-weight: 500;
+}
+
+.appt-block:hover,
+.off-block:hover {
+  z-index: 2;
+}
+
+.appt-block--roomy .appt-block__link {
+  padding-top: 6px;
+}
+
+/* Korte aftaler: tid og navn på én linje, så navnet altid kan ses. */
+.appt-block--compact {
+  border-radius: 5px;
+}
+
+.appt-block--compact .appt-block__link {
+  padding: 0 6px;
+  justify-content: center;
+}
+
+.off-block--compact {
+  border-radius: 5px;
+  padding: 0 24px 0 6px;
+  justify-content: center;
+}
+
+.off-block--compact .off-block__remove {
+  top: 50%;
+  transform: translateY(-50%);
+  width: 16px;
+  height: 16px;
+}
+
+.appt-block__line {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 11px;
+  line-height: 12px;
+}
+
+.appt-block__line .appt-block__title,
+.appt-block__line .appt-block__time {
+  font-size: 11px;
+}
+
+.appt-block__line .appt-block__time {
+  font-variant-numeric: tabular-nums;
+}
+
+.zoom-control {
+  display: inline-flex;
+  align-items: stretch;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.zoom-control button {
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  padding: 8px 10px;
+  cursor: pointer;
+}
+
+.zoom-control .zoom-control__button {
+  min-width: 34px;
+  font-size: 16px;
+  line-height: 1;
+}
+
+.zoom-control .zoom-control__value {
+  min-width: 82px;
+  border-left: 1px solid var(--line);
+  border-right: 1px solid var(--line);
+}
+
+.zoom-control button:hover:not(:disabled) {
+  background: var(--bg);
+}
+
+.zoom-control button:disabled {
+  color: var(--line-strong);
+  cursor: default;
 }
 
 .split {

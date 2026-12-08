@@ -318,11 +318,13 @@ publicRouter.post('/businesses/:slug/bookings', async (req, res) => {
       }
     }
 
+    // Tiden er netop tjekket ledig, så bookingen godkendes med det samme.
+    // Kunden får ingen besked, hvis den senere afvises, så den skal ikke afvente godkendelse.
     const id = randomUUID()
     await db.query(
       `insert into appointments
          (id, business_id, customer_id, service_id, staff_name, date, time, status, notes, privacy_accepted_at)
-       values ($1, $2, $3, $4, $5, $6, $7, 'pending', $8, now())`,
+       values ($1, $2, $3, $4, $5, $6, $7, 'confirmed', $8, now())`,
       [id, found.id, customerId, serviceId, firstName(employee.name), date, time, notes || 'Booket online.'],
     )
 
