@@ -5,6 +5,7 @@
 import { randomInt, timingSafeEqual } from 'node:crypto'
 import express, { type NextFunction, type Request, type Response } from 'express'
 import { getDb, type Db } from './db.ts'
+import { clearFailures, hashPassword } from './auth.ts'
 
 // Uden tegn der let forveksles (0/O, 1/I/L).
 const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'
@@ -155,4 +156,26 @@ adminRouter.post('/keys', async (req, res) => {
     }
   }
   res.status(500).json({ error: 'Kunne ikke lave en nøgle. Prøv igen.' })
+})
+
+// Nulstiller en brugers adgangskode, fx når en kunde har glemt sin. Alle brugerens logins logges ud.
+adminRouter.post('/reset-password', async (req, res) => {
+  const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : ''
+  const password = typeof req.body?.password === 'string' ? req.body.password : ''
+  if (!email || password.length < 8) {
+    res.status(400).json({ error: 'Skriv e-mail og en adgangskode på mindst 8 tegn.' })
+    return
+  }
+  const db = await getDb()
+  const rows = await db.query<{ id: string }>(
+    'update users set password_hash = $2 where lower(email) = $1 returning id',
+    [email, await hashPassword(password)],
+  )
+  if (rows.length === 0) {
+    res.status(404).json({ error: 'Der findes ingen bruger med den e-mail.' })
+    return
+  }
+  await db.query('delete from sessions where user_id = $1', [rows[0].id])
+  clearFailures(email)
+  res.json({ ok: true })
 })

@@ -217,6 +217,8 @@ export function AdminPage() {
           </form>
         </section>
 
+        <ResetPasswordSection password={password} />
+
         <section className="panel">
           <div className="panel__header">
             <h2>
@@ -262,5 +264,64 @@ export function AdminPage() {
         </section>
       </div>
     </main>
+  )
+}
+
+/** Ny adgangskode til en bruger, der har glemt sin. */
+function ResetPasswordSection({ password }: { password: string }) {
+  const [email, setEmail] = useState('')
+  const [next, setNext] = useState('')
+  const [message, setMessage] = useState('')
+  const [error, setError] = useState('')
+
+  async function submit(event: FormEvent) {
+    event.preventDefault()
+    setMessage('')
+    setError('')
+    try {
+      await adminRequest(password, 'POST', { email, password: next }, '/api/admin/reset-password')
+      setMessage(`Adgangskoden for ${email.trim()} er ændret.`)
+      setEmail('')
+      setNext('')
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Noget gik galt')
+    }
+  }
+
+  return (
+    <section className="panel">
+      <div className="panel__header">
+        <h2>Nulstil adgangskode</h2>
+      </div>
+      <form className="edit-form" onSubmit={submit}>
+        <p className="muted">
+          Til en bruger, der har glemt sin adgangskode. Brugeren bliver logget ud alle steder.
+        </p>
+        <div className="field-row">
+          <label className="field">
+            E-mail
+            <input type="email" value={email} onChange={(event) => setEmail(event.target.value)} required />
+          </label>
+          <label className="field">
+            Ny adgangskode (mindst 8 tegn)
+            <input
+              type="password"
+              autoComplete="new-password"
+              minLength={8}
+              value={next}
+              onChange={(event) => setNext(event.target.value)}
+              required
+            />
+          </label>
+        </div>
+        <div className="form-actions">
+          <button type="submit" className="primary-button">
+            Gem ny adgangskode
+          </button>
+        </div>
+        {message ? <p className="muted">{message}</p> : null}
+        {error ? <p className="conflict-note">{error}</p> : null}
+      </form>
+    </section>
   )
 }
