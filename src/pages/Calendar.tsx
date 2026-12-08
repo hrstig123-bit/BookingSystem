@@ -52,21 +52,54 @@ const NEW_CUSTOMER = '__new__'
 const MIN_HOUR_HEIGHT = 44
 const MAX_HOUR_HEIGHT = 120
 const BOTTOM_GAP = 36
+const MIN_ZOOM = 1
+const MAX_ZOOM = 4
+const ZOOM_STEP = 1.5
+const ZOOM_KEY = 'wokr.calendarZoom'
+/** Under denne højde vises blokken på én linje med tid og navn. */
+const COMPACT_BLOCK = 34
+/** Over denne højde er der plads til ydelsen under navnet. */
+const ROOMY_BLOCK = 50
+const MIN_BLOCK = 14
 
 type HourRange = ReturnType<typeof getVisibleHourRange>
 
-function blockStyle(span: Span, range: HourRange, lane: Lane | undefined, hourHeight: number) {
+function clampZoom(value: number) {
+  return Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, value))
+}
+
+function readStoredZoom() {
+  try {
+    const stored = Number(window.localStorage.getItem(ZOOM_KEY))
+    return Number.isFinite(stored) && stored > 0 ? clampZoom(stored) : MIN_ZOOM
+  } catch {
+    return MIN_ZOOM
+  }
+}
+
+function blockLayout(span: Span, range: HourRange, lane: Lane | undefined, hourHeight: number) {
   const start = Math.max(span.start, range.startMinutes)
   const end = Math.min(span.end, range.endMinutes)
   const lanes = lane?.lanes ?? 1
   const index = lane?.lane ?? 0
+  const height = Math.max(MIN_BLOCK, ((end - start) / 60) * hourHeight)
 
   return {
-    top: `${((start - range.startMinutes) / 60) * hourHeight}px`,
-    height: `${Math.max(0, ((end - start) / 60) * hourHeight)}px`,
-    left: `calc(${(index / lanes) * 100}% + 6px)`,
-    width: `calc(${100 / lanes}% - 12px)`,
+    height,
+    style: {
+      top: `${((start - range.startMinutes) / 60) * hourHeight}px`,
+      height: `${height}px`,
+      left: `calc(${(index / lanes) * 100}% + 4px)`,
+      width: `calc(${100 / lanes}% - 8px)`,
+    },
   }
+}
+
+function blockSize(height: number) {
+  if (height < COMPACT_BLOCK) {
+    return ' appt-block--compact'
+  }
+  return height < ROOMY_BLOCK ? '' : ' appt-block--roomy'
 }
 
 function closedBands(hours: OpeningHours | undefined, range: HourRange) {
@@ -177,9 +210,14 @@ export function CalendarPage() {
   const pending = getPendingAppointments(data)
   const [showTimeOffForm, setShowTimeOffForm] = useState(false)
   const [newAppointment, setNewAppointment] = useState<{ date: string; time: string } | null>(null)
-  const [hourHeight, setHourHeight] = useState(64)
+  const [fitHeight, setFitHeight] = useState(64)
+  const [scrollMaxHeight, setScrollMaxHeight] = useState<number | undefined>(undefined)
+  const [zoom, setZoom] = useState(readStoredZoom)
   const scrollRef = useRef<HTMLDivElement>(null)
+  // Det klokkeslæt (i timer fra kalenderens start), der skal blive stående under musen ved zoom.
+  const zoomAnchor = useRef<{ hours: number; viewportY: number } | null>(null)
   const hourCount = getVisibleHourRange(data.openingHours).hours.length
+  const hourHeight = Math.round(fitHeight * zoom)
 
   // Kalenderen fylder præcis resten af skærmen, så man ikke skal scrolle op og ned.
   useLayoutEffect(() => {
@@ -198,7 +236,8 @@ export function CalendarPage() {
       const scrollbar = element.offsetHeight - element.clientHeight
       const available = window.innerHeight - top - head - scrollbar - BOTTOM_GAP
       const next = Math.floor(available / Math.max(hourCount, 1))
-      setHourHeight(Math.min(MAX_HOUR_HEIGHT, Math.max(MIN_HOUR_HEIGHT, next)))
+      setFitHeight(Math.min(MAX_HOUR_HEIGHT, Math.max(MIN_HOUR_HEIGHT, next)))
+      setScrollMaxHeight(Math.max(320, window.innerHeight - top - BOTTOM_GAP))
     }
 
     measure()
@@ -212,6 +251,69 @@ export function CalendarPage() {
       window.removeEventListener('resize', measure)
     }
   }, [hourCount])
+
+  const changeZoom = useCallback(
+    (next: (current: number) => number, viewportY?: number) => {
+      const element = scrollRef.current
+      setZoom((current) => {
+        const value = clampZoom(next(current))
+        if (element && value !== current) {
+          const head = element.querySelector<HTMLElement>('.week-day-head')?.offsetHeight ?? 0
+          const y = viewportY ?? (element.clientHeight + head) / 2
+          zoomAnchor.current = {
+            hours: (element.scrollTop + y - head) / (fitHeight * current),
+            viewportY: y,
+          }
+        }
+        return value
+      })
+    },
+    [fitHeight],
+  )
+
+  // Hold det samme klokkeslæt på plads, når der zoomes.
+  useLayoutEffect(() => {
+    const element = scrollRef.current
+    const anchor = zoomAnchor.current
+    zoomAnchor.current = null
+    if (!element || !anchor) {
+      return
+    }
+    const head = element.querySelector<HTMLElement>('.week-day-head')?.offsetHeight ?? 0
+    element.scrollTop = anchor.hours * hourHeight + head - anchor.viewportY
+  }, [hourHeight])
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(ZOOM_KEY, String(zoom))
+    } catch {
+      // Privat browsing o.l. — zoom huskes bare ikke.
+    }
+  }, [zoom])
+
+  // Ctrl/⌘ + scroll og knib på touchpad zoomer i kalenderen i stedet for hele siden.
+  useEffect(() => {
+    const element = scrollRef.current
+    if (!element) {
+      return
+    }
+
+    function onWheel(event: WheelEvent) {
+      if (!event.ctrlKey && !event.metaKey) {
+        return
+      }
+      event.preventDefault()
+      const rect = element!.getBoundingClientRect()
+      // Knib på touchpad giver små udsving, musehjul store hak: begræns hvert hak.
+      const delta = Math.max(-40, Math.min(40, event.deltaY))
+      const factor = Math.exp(-delta * 0.006)
+      changeZoom((current) => current * factor, event.clientY - rect.top)
+    }
+
+    element.addEventListener('wheel', onWheel, { passive: false })
+    return () => element.removeEventListener('wheel', onWheel)
+  }, [changeZoom])
+
   const range = useMemo(() => getVisibleHourRange(data.openingHours), [data.openingHours])
 
   const [weekStart, setWeekStart] = useState(() =>
@@ -264,6 +366,36 @@ export function CalendarPage() {
           >
             Næste uge
           </button>
+          <div className="zoom-control" role="group" aria-label="Zoom i kalenderen">
+            <button
+              type="button"
+              className="zoom-control__button"
+              title="Zoom ud"
+              aria-label="Zoom ud"
+              disabled={zoom <= MIN_ZOOM}
+              onClick={() => changeZoom((current) => current / ZOOM_STEP)}
+            >
+              −
+            </button>
+            <button
+              type="button"
+              className="zoom-control__value"
+              title="Tilpas til skærmen"
+              onClick={() => changeZoom(() => MIN_ZOOM)}
+            >
+              {zoom <= MIN_ZOOM ? 'Hele dagen' : `${Math.round(zoom * 100)}%`}
+            </button>
+            <button
+              type="button"
+              className="zoom-control__button"
+              title="Zoom ind"
+              aria-label="Zoom ind"
+              disabled={zoom >= MAX_ZOOM}
+              onClick={() => changeZoom((current) => current * ZOOM_STEP)}
+            >
+              +
+            </button>
+          </div>
           <button type="button" className="ghost-button" onClick={() => setShowTimeOffForm(true)}>
             Tilføj fri
           </button>
@@ -310,7 +442,7 @@ export function CalendarPage() {
       {pending.length > 0 ? <PendingStrip pending={pending} /> : null}
 
       <section className="panel panel--flush">
-        <div className="week-scroll" ref={scrollRef}>
+        <div className="week-scroll" ref={scrollRef} style={{ maxHeight: scrollMaxHeight }}>
           <div
             className="week-grid"
             style={{
@@ -393,19 +525,40 @@ export function CalendarPage() {
                       }}
                     />
                   ))}
-                  {dayTimeOff.map((item) => (
+                  {dayTimeOff.map((item) => {
+                    const block = blockLayout(
+                      timeOffSpan(item),
+                      range,
+                      lanes.get(item.id),
+                      hourHeight,
+                    )
+                    const compact = block.height < COMPACT_BLOCK
+
+                    return (
                     <div
                       key={item.id}
-                      className="off-block"
-                      style={blockStyle(timeOffSpan(item), range, lanes.get(item.id), hourHeight)}
+                      className={`off-block${compact ? ' off-block--compact' : ''}`}
+                      style={block.style}
+                      title={`${item.start}–${item.end} · ${item.note || 'Fri'}${
+                        item.staffName ? ` · ${item.staffName}` : ''
+                      }`}
                     >
-                      <span className="appt-block__time">
-                        {item.start}–{item.end}
-                      </span>
-                      <span className="appt-block__title">{item.note || 'Fri'}</span>
-                      {item.staffName ? (
-                        <span className="appt-block__meta">{item.staffName}</span>
-                      ) : null}
+                      {compact ? (
+                        <span className="appt-block__line">
+                          <span className="appt-block__title">{item.note || 'Fri'}</span>{' '}
+                          <span className="appt-block__time">{item.start}</span>
+                        </span>
+                      ) : (
+                        <>
+                          <span className="appt-block__time">
+                            {item.start}–{item.end}
+                          </span>
+                          <span className="appt-block__title">{item.note || 'Fri'}</span>
+                          {item.staffName ? (
+                            <span className="appt-block__meta">{item.staffName}</span>
+                          ) : null}
+                        </>
+                      )}
                       <button
                         type="button"
                         className="off-block__remove"
@@ -416,34 +569,50 @@ export function CalendarPage() {
                         <CrossIcon />
                       </button>
                     </div>
-                  ))}
+                    )
+                  })}
                   {dayAppointments.map((appointment) => {
                     const customer = getCustomer(data, appointment.customerId)
                     const service = getService(data, appointment.serviceId)
                     const isSelected = appointment.id === selected?.id
                     const isPending = appointment.status === 'pending'
+                    const span = appointmentSpan(data, appointment)
+                    const block = blockLayout(span, range, lanes.get(appointment.id), hourHeight)
+                    const name = customer?.name ?? 'Ukendt kunde'
+                    const endTime = addMinutesToTime('00:00', span.end)
 
                     return (
                       <div
                         key={appointment.id}
-                        className={`appt-block${isSelected ? ' appt-block--selected' : ''}${
-                          isPending ? ' appt-block--pending' : ''
-                        }`}
-                        style={blockStyle(
-                          appointmentSpan(data, appointment),
-                          range,
-                          lanes.get(appointment.id),
-                          hourHeight,
-                        )}
+                        className={`appt-block${blockSize(block.height)}${
+                          isSelected ? ' appt-block--selected' : ''
+                        }${isPending ? ' appt-block--pending' : ''}`}
+                        style={block.style}
                       >
                         <Link
                           to={`/kalender/${appointment.id}`}
                           className="appt-block__link"
-                          title={`${appointment.time} · ${customer?.name ?? ''} · ${service?.name ?? ''}${
+                          title={`${appointment.time}–${endTime} · ${name} · ${service?.name ?? ''}${
                             isPending ? ' · Afventer godkendelse' : ''
                           }`}
                         >
-                          <span className="appt-block__title">{customer?.name}</span>
+                          {block.height < COMPACT_BLOCK ? (
+                            <span className="appt-block__line">
+                              <span className="appt-block__title">{name}</span>{' '}
+                              <span className="appt-block__time">{appointment.time}</span>
+                            </span>
+                          ) : (
+                            <>
+                              <span className="appt-block__title">{name}</span>
+                              <span className="appt-block__time">
+                                {appointment.time}–{endTime}
+                                {block.height < ROOMY_BLOCK && service ? ` · ${service.name}` : ''}
+                              </span>
+                              {block.height >= ROOMY_BLOCK && service ? (
+                                <span className="appt-block__meta">{service.name}</span>
+                              ) : null}
+                            </>
+                          )}
                         </Link>
                       </div>
                     )

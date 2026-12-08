@@ -26,7 +26,7 @@ Lokalt bruges en indbygget database i mappen `.data/`, så der skal ikke install
 - Datoer gemmes som `YYYY-MM-DD` og klokkeslæt som `HH:MM`.
 - Hver virksomhed har sin egen række i `businesses` med et unikt `slug`. Alle andre tabeller har `business_id`, så virksomheder aldrig ser hinandens data.
 - Bookingsiden for en virksomhed ligger på `/book/<slug>` (slug står i `businesses.slug` og vises under Indstillinger).
-- Nye bookinger fra bookingsiden skal lægges i `appointments` med `status = 'pending'`. Så dukker de op som "Nye bookinger" i kalenderen.
+- Bookinger fra bookingsiden lægges i `appointments` med `status = 'confirmed'`: tiden er tjekket ledig, og kunden får at vide, at tiden er booket. Salonen kan stadig aflyse eller flytte dem i kalenderen.
 
 ## Railway
 
