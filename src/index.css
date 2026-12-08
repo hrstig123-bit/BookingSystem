@@ -1482,3 +1482,13 @@ p.muted {
 .onboarding__next {
   padding: 11px 20px;
 }
+
+/* Vilkår og privatliv i Indstillinger */
+.legal-intro { margin: 0; }
+.legal-docs { display: grid; gap: 8px; }
+.legal-doc { border: 1px solid var(--line); border-radius: 12px; padding: 0 14px; }
+.legal-doc > summary { cursor: pointer; padding: 12px 0; font-weight: 600; }
+.legal-doc__body { padding-bottom: 14px; font-size: 0.95rem; line-height: 1.55; }
+.legal-doc__body h3 { font-size: 0.95rem; margin: 14px 0 4px; }
+.legal-doc__body p, .legal-doc__body ul { margin: 0 0 8px; }
+.legal-doc__body ul { padding-left: 20px; }

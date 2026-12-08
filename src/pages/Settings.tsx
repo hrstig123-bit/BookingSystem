@@ -4,6 +4,7 @@ import { formatOpeningHours } from '../lib/hours'
 import { useWorkspace } from '../store/WorkspaceProvider'
 import { BookingLinkPanel } from '../components/BookingLink'
 import { ApiError } from '../lib/api'
+import { WokrTermsDocs } from '../legal/WokrTerms'
 import type { OpeningHours, Service, StaffMember } from '../types'
 
 export function SettingsPage() {
@@ -23,6 +24,7 @@ export function SettingsPage() {
       <PasswordSection />
       <CustomerKeySection />
       <GuideSection />
+      <LegalSection />
     </div>
   )
 }
@@ -166,6 +168,23 @@ function GuideSection() {
         >
           Start guiden igen
         </button>
+      </div>
+    </section>
+  )
+}
+
+function LegalSection() {
+  return (
+    <section className="panel">
+      <div className="panel__header">
+        <h2>Vilkår og privatliv</h2>
+      </div>
+      <div className="edit-form">
+        <p className="muted legal-intro">
+          Wokrs vilkår, vores privatlivspolitik for dig og databehandleraftalen for de oplysninger om
+          dine kunder, som Wokr opbevarer for dig.
+        </p>
+        <WokrTermsDocs />
       </div>
     </section>
   )
