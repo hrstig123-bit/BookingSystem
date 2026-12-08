@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useWorkspace } from '../store/WorkspaceProvider'
+import { copyText } from '../lib/clipboard'
 
 export function useBookingLink(): string {
   const { data } = useWorkspace()
@@ -14,7 +15,10 @@ function CopyButton({ text }: { text: string }) {
       type="button"
       className="ghost-button"
       onClick={() => {
-        void navigator.clipboard?.writeText(text).then(() => {
+        void copyText(text).then((ok) => {
+          if (!ok) {
+            return
+          }
           setCopied(true)
           window.setTimeout(() => setCopied(false), 2000)
         })

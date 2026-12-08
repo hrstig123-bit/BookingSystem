@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { copyText } from '../lib/clipboard'
 
 type KeyRow = {
   key: string
@@ -122,7 +123,10 @@ export function AdminPage() {
   }
 
   function copy(text: string) {
-    void navigator.clipboard?.writeText(text).then(() => {
+    void copyText(text).then((ok) => {
+      if (!ok) {
+        return
+      }
       setCopied(text)
       window.setTimeout(() => setCopied(null), 2000)
     })

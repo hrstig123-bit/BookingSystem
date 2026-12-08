@@ -3,6 +3,7 @@ import { useBookingLink } from '../components/BookingLink'
 import { formatCurrencyDkk, formatDuration } from '../lib/dates'
 import { useWorkspace } from '../store/WorkspaceProvider'
 import type { OpeningHours } from '../types'
+import { copyText } from '../lib/clipboard'
 
 const STEPS = ['Velkommen', 'Virksomhed', 'Åbningstider', 'Ydelser', 'Medarbejdere', 'Bookinglink', 'Klar'] as const
 
@@ -372,7 +373,10 @@ function LinkStep({ onBack, onNext }: { onBack: () => void; onNext: () => void }
           type="button"
           className="ghost-button"
           onClick={() => {
-            void navigator.clipboard?.writeText(link).then(() => {
+            void copyText(link).then((ok) => {
+              if (!ok) {
+                return
+              }
               setCopied(true)
               window.setTimeout(() => setCopied(false), 2000)
             })
