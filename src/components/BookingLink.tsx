@@ -44,7 +44,7 @@ export function BookingLinkPanel() {
       <div className="edit-form">
         <p className="muted">
           Sæt linket i din Instagram-bio eller bag en “Book tid”-knap på din hjemmeside. Nye
-          bookinger dukker op i kalenderen, hvor du godkender dem.
+          bookinger lander direkte i din kalender.
         </p>
         <div className="copy-row">
           <code className="copy-row__link">{link}</code>

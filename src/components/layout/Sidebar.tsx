@@ -1,20 +1,16 @@
 import { NavLink } from 'react-router-dom'
 import { useWorkspace } from '../../store/WorkspaceProvider'
+import { InstallMenuButton } from '../InstallGuide'
+import { navItems } from './nav'
 
-const navItems = [
-  { to: '/', label: 'Oversigt', end: true },
-  { to: '/kalender', label: 'Kalender' },
-  { to: '/kunder', label: 'Kunder' },
-  { to: '/beskeder', label: 'Beskeder' },
-  { to: '/indstillinger', label: 'Indstillinger' },
-]
 
 type SidebarProps = {
   open: boolean
   onNavigate: () => void
+  onInstall: () => void
 }
 
-export function Sidebar({ open, onNavigate }: SidebarProps) {
+export function Sidebar({ open, onNavigate, onInstall }: SidebarProps) {
   const { logout } = useWorkspace()
 
   return (
@@ -40,9 +36,18 @@ export function Sidebar({ open, onNavigate }: SidebarProps) {
         ))}
       </nav>
 
-      <button type="button" className="sidebar__logout" onClick={() => void logout()}>
-        Log ud
-      </button>
+      <div className="sidebar__bottom">
+        <InstallMenuButton
+          className="sidebar__logout"
+          onOpen={() => {
+            onNavigate()
+            onInstall()
+          }}
+        />
+        <button type="button" className="sidebar__logout" onClick={() => void logout()}>
+          Log ud
+        </button>
+      </div>
     </aside>
   )
 }

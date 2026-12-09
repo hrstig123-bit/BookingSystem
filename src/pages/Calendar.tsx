@@ -35,6 +35,7 @@ import {
 import { CustomerFields, EMPTY_CUSTOMER } from '../components/CustomerForm'
 import { Modal, ModalHeader } from '../components/Modal'
 import { formatHourLabel, getVisibleHourRange } from '../lib/hours'
+import { MOBILE_QUERY, useMediaQuery } from '../lib/useMediaQuery'
 import { firstName } from '../lib/names'
 import {
   appointmentSpan,
@@ -122,6 +123,11 @@ function closedBands(hours: OpeningHours | undefined, range: HourRange) {
   return bands
 }
 
+function formatDayTitleDa(date: Date): string {
+  const text = new Intl.DateTimeFormat('da-DK', { weekday: 'long', day: 'numeric', month: 'long' }).format(date)
+  return text.charAt(0).toUpperCase() + text.slice(1)
+}
+
 function weekdayIndex(isoDate: string): number {
   return (parseIsoDate(isoDate).getDay() + 6) % 7
 }
@@ -206,7 +212,12 @@ function DecisionButtons({
 export function CalendarPage() {
   const { appointmentId } = useParams()
   const { data, deleteTimeOff } = useWorkspace()
+  const isMobile = useMediaQuery(MOBILE_QUERY)
   const selected = appointmentId ? getAppointment(data, appointmentId) : undefined
+  // Den dag, kalenderen står på. På computeren vises hele ugen omkring den, på telefonen kun dagen.
+  const [focusDate, setFocusDate] = useState(() =>
+    selected ? parseIsoDate(selected.date) : new Date(),
+  )
   const pending = getPendingAppointments(data)
   const [showTimeOffForm, setShowTimeOffForm] = useState(false)
   const [newAppointment, setNewAppointment] = useState<{ date: string; time: string } | null>(null)
@@ -234,10 +245,14 @@ export function CalendarPage() {
       const top = element.getBoundingClientRect().top + window.scrollY
       const head = element.querySelector<HTMLElement>('.week-day-head')?.offsetHeight ?? 56
       const scrollbar = element.offsetHeight - element.clientHeight
-      const available = window.innerHeight - top - head - scrollbar - BOTTOM_GAP
+      // Menulinjen nederst på telefonen dækker bunden af skærmen.
+      const nav = document.querySelector<HTMLElement>('.bottom-nav')
+      const navHeight = nav && getComputedStyle(nav).display !== 'none' ? nav.offsetHeight : 0
+      const bottom = BOTTOM_GAP + navHeight
+      const available = window.innerHeight - top - head - scrollbar - bottom
       const next = Math.floor(available / Math.max(hourCount, 1))
       setFitHeight(Math.min(MAX_HOUR_HEIGHT, Math.max(MIN_HOUR_HEIGHT, next)))
-      setScrollMaxHeight(Math.max(320, window.innerHeight - top - BOTTOM_GAP))
+      setScrollMaxHeight(Math.max(320, window.innerHeight - top - bottom))
     }
 
     measure()
@@ -314,24 +329,93 @@ export function CalendarPage() {
     return () => element.removeEventListener('wheel', onWheel)
   }, [changeZoom])
 
+  // Telefon: knib med to fingre for at zoome, swipe til siden for at skifte dag.
+  const zoomRef = useRef(zoom)
+  useEffect(() => {
+    zoomRef.current = zoom
+  }, [zoom])
+  useEffect(() => {
+    const element = scrollRef.current
+    if (!element) {
+      return
+    }
+
+    let pinch: { distance: number; zoom: number } | null = null
+    let swipe: { x: number; y: number; time: number } | null = null
+
+    const distance = (touches: TouchList) =>
+      Math.hypot(touches[0].clientX - touches[1].clientX, touches[0].clientY - touches[1].clientY)
+
+    function onStart(event: TouchEvent) {
+      if (event.touches.length === 2) {
+        swipe = null
+        pinch = { distance: distance(event.touches), zoom: zoomRef.current }
+      } else if (event.touches.length === 1) {
+        swipe = { x: event.touches[0].clientX, y: event.touches[0].clientY, time: Date.now() }
+      }
+    }
+
+    function onMove(event: TouchEvent) {
+      if (!pinch || event.touches.length !== 2) {
+        return
+      }
+      event.preventDefault()
+      const rect = element!.getBoundingClientRect()
+      const midY = (event.touches[0].clientY + event.touches[1].clientY) / 2 - rect.top
+      const target = pinch.zoom * (distance(event.touches) / pinch.distance)
+      changeZoom(() => target, midY)
+    }
+
+    function onEnd(event: TouchEvent) {
+      if (event.touches.length < 2) {
+        pinch = null
+      }
+      if (!swipe || event.changedTouches.length !== 1) {
+        return
+      }
+      const dx = event.changedTouches[0].clientX - swipe.x
+      const dy = event.changedTouches[0].clientY - swipe.y
+      const quick = Date.now() - swipe.time < 600
+      swipe = null
+      // Kun tydelige, hurtige vandrette swipes – ellers er det bare scroll.
+      if (quick && Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 2 && element!.scrollWidth <= element!.clientWidth) {
+        if (window.matchMedia(MOBILE_QUERY).matches) {
+          setFocusDate((current) => addDays(current, dx < 0 ? 1 : -1))
+        }
+      }
+    }
+
+    element.addEventListener('touchstart', onStart, { passive: true })
+    element.addEventListener('touchmove', onMove, { passive: false })
+    element.addEventListener('touchend', onEnd, { passive: true })
+    return () => {
+      element.removeEventListener('touchstart', onStart)
+      element.removeEventListener('touchmove', onMove)
+      element.removeEventListener('touchend', onEnd)
+    }
+  }, [changeZoom])
+
   const range = useMemo(() => getVisibleHourRange(data.openingHours), [data.openingHours])
 
-  const [weekStart, setWeekStart] = useState(() =>
-    startOfWeek(selected ? parseIsoDate(selected.date) : new Date()),
-  )
+  const weekStart = useMemo(() => startOfWeek(focusDate), [focusDate])
+  const goTo = useCallback((isoDate: string) => setFocusDate(parseIsoDate(isoDate)), [])
 
   const selectedDate = selected?.date
 
   useEffect(() => {
     if (selectedDate) {
-      setWeekStart(startOfWeek(parseIsoDate(selectedDate)))
+      goTo(selectedDate)
     }
-  }, [appointmentId, selectedDate])
+  }, [appointmentId, selectedDate, goTo])
 
   const days = useMemo(() => getWeekDays(weekStart), [weekStart])
   const today = toIsoDate(new Date())
+  const focusIso = toIsoDate(focusDate)
   const weekFirst = toIsoDate(days[0])
   const weekLast = toIsoDate(days[6])
+  const visibleDays = isMobile ? [focusDate] : days
+  const defaultDate = isMobile ? focusIso : today >= weekFirst && today <= weekLast ? today : weekFirst
+  const step = isMobile ? 1 : 7
 
   if (appointmentId && !selected) {
     return <Navigate to="/kalender" replace />
@@ -342,29 +426,31 @@ export function CalendarPage() {
       <header className="page-header page-header--split">
         <div>
           <p className="eyebrow">Kalender</p>
-          <h1>{formatWeekRangeDa(weekStart)}</h1>
+          <h1>{isMobile ? formatDayTitleDa(focusDate) : formatWeekRangeDa(weekStart)}</h1>
         </div>
         <div className="week-nav">
           <button
             type="button"
             className="ghost-button"
-            onClick={() => setWeekStart((current) => addDays(current, -7))}
+            aria-label={isMobile ? 'Forrige dag' : undefined}
+            onClick={() => setFocusDate((current) => addDays(current, -step))}
           >
-            Forrige uge
+            {isMobile ? '‹' : 'Forrige uge'}
           </button>
           <button
             type="button"
             className="ghost-button"
-            onClick={() => setWeekStart(startOfWeek(new Date()))}
+            onClick={() => setFocusDate(new Date())}
           >
             I dag
           </button>
           <button
             type="button"
             className="ghost-button"
-            onClick={() => setWeekStart((current) => addDays(current, 7))}
+            aria-label={isMobile ? 'Næste dag' : undefined}
+            onClick={() => setFocusDate((current) => addDays(current, step))}
           >
-            Næste uge
+            {isMobile ? '›' : 'Næste uge'}
           </button>
           <div className="zoom-control" role="group" aria-label="Zoom i kalenderen">
             <button
@@ -404,7 +490,7 @@ export function CalendarPage() {
             className="primary-button"
             onClick={() =>
               setNewAppointment({
-                date: today >= weekFirst && today <= weekLast ? today : weekFirst,
+                date: defaultDate,
                 time: '10:00',
               })
             }
@@ -416,11 +502,11 @@ export function CalendarPage() {
 
       {showTimeOffForm ? (
         <TimeOffForm
-          defaultDate={today >= weekFirst && today <= weekLast ? today : weekFirst}
+          defaultDate={defaultDate}
           onDone={(date) => {
             setShowTimeOffForm(false)
             if (date) {
-              setWeekStart(startOfWeek(parseIsoDate(date)))
+              goTo(date)
             }
           }}
         />
@@ -433,13 +519,38 @@ export function CalendarPage() {
           onDone={(date) => {
             setNewAppointment(null)
             if (date) {
-              setWeekStart(startOfWeek(parseIsoDate(date)))
+              goTo(date)
             }
           }}
         />
       ) : null}
 
       {pending.length > 0 ? <PendingStrip pending={pending} /> : null}
+
+      {isMobile ? (
+        <nav className="day-strip" aria-label="Vælg dag">
+          {days.map((day) => {
+            const iso = toIsoDate(day)
+            const count = getAppointmentsByDate(data, iso).length
+            return (
+              <button
+                key={iso}
+                type="button"
+                className={`day-strip__day${iso === focusIso ? ' day-strip__day--active' : ''}${
+                  iso === today ? ' day-strip__day--today' : ''
+                }`}
+                aria-current={iso === focusIso ? 'date' : undefined}
+                aria-label={formatLongDateDa(day)}
+                onClick={() => setFocusDate(day)}
+              >
+                <span className="day-strip__name">{formatWeekdayShortDa(day).slice(0, 2)}</span>
+                <span className="day-strip__date">{day.getDate()}</span>
+                <span className={`day-strip__dot${count > 0 ? ' day-strip__dot--on' : ''}`} />
+              </button>
+            )
+          })}
+        </nav>
+      ) : null}
 
       <section className="panel panel--flush">
         <div className="week-scroll" ref={scrollRef} style={{ maxHeight: scrollMaxHeight }}>
@@ -448,10 +559,11 @@ export function CalendarPage() {
             style={{
               ['--hour-height' as string]: `${hourHeight}px`,
               ['--hour-count' as string]: String(range.hours.length),
+              ['--day-count' as string]: String(visibleDays.length),
             }}
           >
             <div className="week-grid__gutter" />
-            {days.map((day) => {
+            {visibleDays.map((day) => {
               const iso = toIsoDate(day)
               const isToday = iso === today
               const hours = data.openingHours[weekdayIndex(iso)]
@@ -480,7 +592,7 @@ export function CalendarPage() {
               </div>
             </div>
 
-            {days.map((day) => {
+            {visibleDays.map((day) => {
               const iso = toIsoDate(day)
               const hours = data.openingHours[weekdayIndex(iso)]
               const isClosed = hours?.closed ?? false
