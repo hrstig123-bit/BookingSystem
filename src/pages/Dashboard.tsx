@@ -1,5 +1,7 @@
-import { Link } from 'react-router-dom'
+import { Link, useOutletContext } from 'react-router-dom'
 import { BookingLinkPanel } from '../components/BookingLink'
+import { InstallCard } from '../components/InstallGuide'
+import type { LayoutContext } from '../components/layout/AppLayout'
 import {
   displayStaffName,
   getCustomer,
@@ -19,6 +21,7 @@ export function DashboardPage() {
   const upcomingAppointments = getUpcomingAppointments(data)
   const unreadMessages = getUnreadMessageCount(data)
   const revenue = getTodaysRevenue(data)
+  const { openInstallGuide } = useOutletContext<LayoutContext>()
 
   return (
     <div className="stack">
@@ -27,6 +30,7 @@ export function DashboardPage() {
         <h1>{data.business.name}</h1>
       </header>
 
+      <InstallCard onOpen={openInstallGuide} />
       <GettingStarted />
       <BookingLinkPanel />
 
