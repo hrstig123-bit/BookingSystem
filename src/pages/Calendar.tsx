@@ -61,7 +61,7 @@ const ZOOM_KEY = 'wokr.calendarZoom'
 const COMPACT_BLOCK = 34
 /** Over denne højde er der plads til ydelsen under navnet. */
 const ROOMY_BLOCK = 50
-const MIN_BLOCK = 14
+const MIN_BLOCK = 22
 
 type HourRange = ReturnType<typeof getVisibleHourRange>
 
@@ -94,6 +94,15 @@ function blockLayout(span: Span, range: HourRange, lane: Lane | undefined, hourH
       width: `calc(${100 / lanes}% - 8px)`,
     },
   }
+}
+
+/** Én rolig farve pr. medarbejder, så man kan se, hvem aftalen er hos. */
+const STAFF_COLORS = ['#3b6fd8', '#2f9a6a', '#d9822b', '#8a5cd1', '#d14d7a', '#1f9bb0', '#a08a2c']
+
+function staffColor(staff: { name: string }[], staffName: string): string {
+  const key = firstName(staffName).toLowerCase()
+  const index = staff.findIndex((member) => firstName(member.name).toLowerCase() === key)
+  return STAFF_COLORS[(index < 0 ? staff.length : index) % STAFF_COLORS.length]
 }
 
 function blockSize(height: number) {
@@ -432,10 +441,11 @@ export function CalendarPage() {
           <button
             type="button"
             className="ghost-button"
-            aria-label={isMobile ? 'Forrige dag' : undefined}
+            aria-label={isMobile ? 'Forrige dag' : 'Forrige uge'}
+            title={isMobile ? 'Forrige dag' : 'Forrige uge'}
             onClick={() => setFocusDate((current) => addDays(current, -step))}
           >
-            {isMobile ? '‹' : 'Forrige uge'}
+            ‹
           </button>
           <button
             type="button"
@@ -447,10 +457,11 @@ export function CalendarPage() {
           <button
             type="button"
             className="ghost-button"
-            aria-label={isMobile ? 'Næste dag' : undefined}
+            aria-label={isMobile ? 'Næste dag' : 'Næste uge'}
+            title={isMobile ? 'Næste dag' : 'Næste uge'}
             onClick={() => setFocusDate((current) => addDays(current, step))}
           >
-            {isMobile ? '›' : 'Næste uge'}
+            ›
           </button>
           <div className="zoom-control" role="group" aria-label="Zoom i kalenderen">
             <button
@@ -523,6 +534,17 @@ export function CalendarPage() {
             }
           }}
         />
+      ) : null}
+
+      {data.staff.length > 1 ? (
+        <ul className="staff-legend" aria-label="Medarbejdere">
+          {data.staff.map((member) => (
+            <li key={member.id}>
+              <span className="staff-legend__dot" style={{ background: staffColor(data.staff, member.name) }} />
+              {member.name}
+            </li>
+          ))}
+        </ul>
       ) : null}
 
       {pending.length > 0 ? <PendingStrip pending={pending} /> : null}
@@ -699,7 +721,10 @@ export function CalendarPage() {
                         className={`appt-block${blockSize(block.height)}${
                           isSelected ? ' appt-block--selected' : ''
                         }${isPending ? ' appt-block--pending' : ''}`}
-                        style={block.style}
+                        style={{
+                          ...block.style,
+                          ['--staff-color' as string]: staffColor(data.staff, appointment.staffName),
+                        }}
                       >
                         <Link
                           to={`/kalender/${appointment.id}`}

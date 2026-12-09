@@ -26,7 +26,7 @@ const STEP_LABELS: Record<Exclude<Step, 'done'>, string> = {
   service: 'Ydelse',
   employee: 'Medarbejder',
   time: 'Tid',
-  details: 'Dine oplysninger',
+  details: 'Oplysninger',
 }
 
 const STEP_ORDER: Exclude<Step, 'done'>[] = ['service', 'employee', 'time', 'details']
@@ -135,9 +135,12 @@ export function BookingPage() {
     return Array.from({ length: DAYS_AHEAD }, (_, index) => toIsoDate(addDays(today, index)))
   }, [])
 
-  // Uden valgt dag vises første åbne dag
+  // Uden valgt dag vises første dag med ledige tider (se effekten nedenfor, der springer tomme dage over)
+  const autoKey = service ? `${service.id}|${employeeId ?? ''}` : ''
+  const [autoDay, setAutoDay] = useState<{ key: string; day: string } | null>(null)
   const activeDate =
     date ??
+    (autoDay && autoDay.key === autoKey ? autoDay.day : null) ??
     (business
       ? (days.find((day) => openingForDate(business.openingHours, day)) ?? days[0])
       : days[0])
@@ -172,6 +175,17 @@ export function BookingPage() {
       active = false
     }
   }, [slotsKey, slug, service, employeeId, activeDate])
+
+  // Har kunden ikke selv valgt en dag, og er dagen fuld, går vi videre til næste åbne dag.
+  useEffect(() => {
+    if (date !== null || !business || !slots || slots.length > 0) {
+      return
+    }
+    const next = days.find((day) => day > activeDate && openingForDate(business.openingHours, day))
+    if (next) {
+      setAutoDay({ key: autoKey, day: next })
+    }
+  }, [date, business, slots, days, activeDate, autoKey])
 
   if (loadError) {
     return (

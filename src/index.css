@@ -1935,3 +1935,46 @@ p.muted {
     padding-bottom: calc(16px + env(safe-area-inset-bottom));
   }
 }
+
+/* Farve pr. medarbejder: en farvet kant i venstre side og en svag tone. */
+.appt-block {
+  border-left: 3px solid var(--staff-color, var(--line-strong));
+  background: color-mix(in srgb, var(--staff-color, #fff) 7%, #fff);
+}
+
+.appt-block--pending {
+  border-left: 3px dashed var(--staff-color, #8f8f8f);
+}
+
+/* Kalenderens titel og knapper på én linje på computer. */
+@media (min-width: 900px) {
+  .calendar-page .page-header h1 {
+    white-space: nowrap;
+  }
+
+  .calendar-page .week-nav {
+    flex-wrap: nowrap;
+  }
+}
+
+.staff-legend {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin-top: -12px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.staff-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.staff-legend__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
