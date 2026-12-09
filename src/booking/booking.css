@@ -405,6 +405,21 @@
   margin-top: -2px;
 }
 
+.bk-consent-note {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #fff8e6;
+  color: #7a5a12;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.bk-policy-line {
+  margin: 0;
+  font-size: 13px;
+}
+
 .bk-consent {
   display: flex;
   align-items: flex-start;

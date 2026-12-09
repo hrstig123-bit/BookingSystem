@@ -96,6 +96,8 @@ export function BookingPage() {
   const [submitting, setSubmitting] = useState(false)
   const [submitError, setSubmitError] = useState<string | null>(null)
   const [acceptedPrivacy, setAcceptedPrivacy] = useState(false)
+  // Fluebenet vises kun, når serveren siger, at kunden ikke har accepteret før (første booking).
+  const [privacyNote, setPrivacyNote] = useState<string | null>(null)
   const [showPolicy, setShowPolicy] = useState(false)
   const [confirmation, setConfirmation] = useState<BookingConfirmation | null>(null)
 
@@ -218,7 +220,7 @@ export function BookingPage() {
   async function submit(event: FormEvent) {
     event.preventDefault()
     setShowErrors(true)
-    if (!service || !date || !time || Object.keys(contactErrors).length > 0 || !acceptedPrivacy) {
+    if (!service || !date || !time || Object.keys(contactErrors).length > 0 || (privacyNote && !acceptedPrivacy)) {
       return
     }
 
@@ -239,6 +241,11 @@ export function BookingPage() {
       setConfirmation(result)
       setStep('done')
     } catch (error) {
+      if (error instanceof BookingError && error.code === 'privacy_required') {
+        setPrivacyNote(error.message)
+        setShowErrors(false)
+        return
+      }
       if (error instanceof BookingError && error.code === 'slot_taken') {
         setTime(null)
         setSlotsVersion((value) => value + 1)
@@ -455,22 +462,35 @@ export function BookingPage() {
                 onChange={(event) => setContact({ ...contact, notes: event.target.value })}
               />
             </label>
-            <label className={`bk-consent${showErrors && !acceptedPrivacy ? ' has-error' : ''}`}>
-              <input
-                type="checkbox"
-                checked={acceptedPrivacy}
-                onChange={(event) => setAcceptedPrivacy(event.target.checked)}
-              />
-              <span>
-                Jeg har læst og accepterer{' '}
+            {privacyNote ? (
+              <>
+                <p className="bk-consent-note">{privacyNote}</p>
+                <label className={`bk-consent${showErrors && !acceptedPrivacy ? ' has-error' : ''}`}>
+                  <input
+                    type="checkbox"
+                    checked={acceptedPrivacy}
+                    onChange={(event) => setAcceptedPrivacy(event.target.checked)}
+                  />
+                  <span>
+                    Jeg har læst og accepterer{' '}
+                    <button type="button" className="bk-link" onClick={() => setShowPolicy(true)}>
+                      privatlivspolitikken
+                    </button>
+                  </span>
+                </label>
+                {showErrors && !acceptedPrivacy ? (
+                  <span className="bk-field__error">Sæt flueben ved privatlivspolitikken for at booke.</span>
+                ) : null}
+              </>
+            ) : (
+              <p className="bk-muted bk-policy-line">
+                Vi behandler dine oplysninger efter{' '}
                 <button type="button" className="bk-link" onClick={() => setShowPolicy(true)}>
                   privatlivspolitikken
                 </button>
-              </span>
-            </label>
-            {showErrors && !acceptedPrivacy ? (
-              <span className="bk-field__error">Sæt flueben ved privatlivspolitikken for at booke.</span>
-            ) : null}
+                .
+              </p>
+            )}
             <button type="submit" className="bk-submit" disabled={submitting}>
               {submitting ? 'Booker…' : 'Bekræft booking'}
             </button>

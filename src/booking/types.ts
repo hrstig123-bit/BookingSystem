@@ -70,7 +70,7 @@ export type BookingConfirmation = {
 }
 
 export class BookingError extends Error {
-  code: 'not_found' | 'slot_taken' | 'invalid' | 'network'
+  code: 'not_found' | 'slot_taken' | 'invalid' | 'network' | 'privacy_required'
 
   constructor(code: BookingError['code'], message: string) {
     super(message)

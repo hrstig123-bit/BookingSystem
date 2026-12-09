@@ -243,10 +243,7 @@ publicRouter.post('/businesses/:slug/bookings', async (req, res) => {
     fail(res, 400, 'Skriv dit navn.')
     return
   }
-  if (body.acceptedPrivacy !== true) {
-    fail(res, 400, 'Sæt flueben ved privatlivspolitikken for at booke.')
-    return
-  }
+  const acceptedPrivacy = body.acceptedPrivacy === true
   if (!phone && !email) {
     fail(res, 400, 'Skriv mindst ét af dem: telefonnummer eller mailadresse.')
     return
@@ -288,13 +285,19 @@ publicRouter.post('/businesses/:slug/bookings', async (req, res) => {
     // Kender salonen allerede kunden (samme telefonnummer eller mail), bruges den eksisterende kunde.
     const normalizedPhone = phoneKey(phone)
     const existing = await db.query<R>(
-      `select id from customers
+      `select id, privacy_accepted_at from customers
         where business_id = $1
           and (($2 <> '' and right(regexp_replace(phone, '\\D', '', 'g'), 8) = $2)
             or ($3 <> '' and lower(email) = lower($3)))
         limit 1`,
       [found.id, normalizedPhone, email],
     )
+
+    // Privatlivspolitikken accepteres første gang; en kendt kunde, der har accepteret før, skal ikke igen.
+    if (!acceptedPrivacy && !existing[0]?.privacy_accepted_at) {
+      fail(res, 428, `Første gang du booker hos ${found.public.name}, skal du acceptere privatlivspolitikken.`)
+      return
+    }
 
     let customerId = existing[0]?.id as string | undefined
     if (!customerId) {
@@ -305,11 +308,15 @@ publicRouter.post('/businesses/:slug/bookings', async (req, res) => {
         timeZone: SALON_TIME_ZONE,
       }).format(new Date())
       await db.query(
-        `insert into customers (id, business_id, name, phone, email, customer_since)
-         values ($1, $2, $3, $4, $5, $6)`,
+        `insert into customers (id, business_id, name, phone, email, customer_since, privacy_accepted_at)
+         values ($1, $2, $3, $4, $5, $6, now())`,
         [customerId, found.id, fullName, phone, email, since],
       )
     } else {
+      await db.query(
+        `update customers set privacy_accepted_at = now() where id = $1 and privacy_accepted_at is null`,
+        [customerId],
+      )
       if (email) {
         await db.query(`update customers set email = $2 where id = $1 and email = ''`, [customerId, email])
       }
@@ -324,7 +331,8 @@ publicRouter.post('/businesses/:slug/bookings', async (req, res) => {
     await db.query(
       `insert into appointments
          (id, business_id, customer_id, service_id, staff_name, date, time, status, notes, privacy_accepted_at)
-       values ($1, $2, $3, $4, $5, $6, $7, 'confirmed', $8, now())`,
+       values ($1, $2, $3, $4, $5, $6, $7, 'confirmed', $8,
+               (select privacy_accepted_at from customers where id = $3))`,
       [id, found.id, customerId, serviceId, firstName(employee.name), date, time, notes || 'Booket online.'],
     )
 

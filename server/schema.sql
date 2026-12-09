@@ -140,3 +140,13 @@ alter table appointments add column if not exists privacy_accepted_at timestampt
 -- Hvornår ejeren accepterede Wokrs vilkår ved tilmelding, og hvilken version.
 alter table businesses add column if not exists terms_accepted_at timestamptz;
 alter table businesses add column if not exists terms_version text;
+
+-- Kunden accepterer privatlivspolitikken første gang, de booker online; derefter huskes det.
+alter table customers add column if not exists privacy_accepted_at timestamptz;
+update customers c
+   set privacy_accepted_at = a.first_accepted
+  from (select customer_id, min(privacy_accepted_at) as first_accepted
+          from appointments
+         where privacy_accepted_at is not null
+         group by customer_id) a
+ where c.id = a.customer_id and c.privacy_accepted_at is null;

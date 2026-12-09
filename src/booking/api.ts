@@ -4,7 +4,8 @@
 //   GET  {API}/public/businesses/:slug                      -> BookingBusiness
 //   GET  {API}/public/businesses/:slug/slots?serviceId&employeeId&date -> BookingSlot[]
 //   POST {API}/public/businesses/:slug/bookings  (BookingRequest)       -> BookingConfirmation
-//        409 = tiden er taget, 404 = ukendt virksomhed, 400 = ugyldige data
+//        409 = tiden er taget, 404 = ukendt virksomhed, 400 = ugyldige data,
+//        428 = første booking: kunden skal acceptere privatlivspolitikken
 
 import { addMinutesToTime } from '../lib/dates'
 import {
@@ -45,6 +46,9 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   }
   if (response.status === 409) {
     throw new BookingError('slot_taken', body.message ?? 'Tiden er desværre lige blevet taget.')
+  }
+  if (response.status === 428) {
+    throw new BookingError('privacy_required', body.message ?? 'Accepter privatlivspolitikken for at booke.')
   }
   if (response.status === 400) {
     throw new BookingError('invalid', body.message ?? 'Nogle oplysninger er ugyldige.')
