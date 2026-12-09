@@ -925,6 +925,15 @@ p.muted {
   text-align: center;
 }
 
+.login__hint {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.login__hint a {
+  color: var(--ink);
+}
+
 .login__switch button {
   background: none;
   border: 0;
