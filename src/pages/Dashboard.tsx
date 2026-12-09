@@ -30,9 +30,7 @@ export function DashboardPage() {
         <h1>{data.business.name}</h1>
       </header>
 
-      <InstallCard onOpen={openInstallGuide} />
       <GettingStarted />
-      <BookingLinkPanel />
 
       <section className="metrics" aria-label="Dagens overblik">
         <Link to="/kalender" className="metric">
@@ -122,6 +120,9 @@ export function DashboardPage() {
           </ul>
         )}
       </section>
+
+      <BookingLinkPanel />
+      <InstallCard onOpen={openInstallGuide} />
     </div>
   )
 }
