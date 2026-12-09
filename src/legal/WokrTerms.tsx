@@ -1,21 +1,14 @@
 import type { ReactNode } from 'react'
+import { TERMS_UPDATED, WOKR_OWNER } from './terms'
 
 /**
  * Wokrs egne dokumenter til virksomhederne, der bruger Wokr:
  * vilkår, privatlivspolitik (for virksomhedens egne oplysninger) og databehandleraftale
  * (for de oplysninger om virksomhedens kunder, som Wokr opbevarer).
  *
- * Udfyld WOKR_OWNER, når firmaoplysningerne er klar. Teksten er et udgangspunkt, ikke juridisk
+ * Firmaoplysninger og version står i ./terms.ts. Teksten er et udgangspunkt, ikke juridisk
  * rådgivning – lad en advokat læse den igennem, før der tages betaling.
  */
-export const WOKR_OWNER = {
-  name: 'Wokr',
-  cvr: '',
-  email: 'contact@motivelab.dk',
-}
-
-export const TERMS_UPDATED = '9. december 2026'
-
 const contactLine = [
   WOKR_OWNER.name,
   WOKR_OWNER.cvr && `CVR ${WOKR_OWNER.cvr}`,

@@ -20,6 +20,7 @@ import { adminRouter, attachKey, backfillKeys, claimKey, generateKey, normalizeK
 import { publicRouter } from './public.ts'
 import { SalonError, createSalon } from './salons.ts'
 import { loadWorkspace } from './workspace.ts'
+import { TERMS_UPDATED } from '../src/legal/terms.ts'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const isProduction = process.env.NODE_ENV === 'production'
@@ -127,6 +128,10 @@ app.get('/api/auth/signup', (_req, res) => {
 })
 
 app.post('/api/auth/signup', async (req, res) => {
+  if (req.body?.acceptedTerms !== true) {
+    res.status(400).json({ error: 'Sæt flueben ved vilkårene for at oprette kontoen.' })
+    return
+  }
   const db = await getDb()
   let key = normalizeKey(req.body?.code)
 
@@ -148,6 +153,10 @@ app.post('/api/auth/signup', async (req, res) => {
       password: text(req.body?.password, 'adgangskode', 200),
     })
     await attachKey(db, key, result.businessId)
+    await db.query('update businesses set terms_accepted_at = now(), terms_version = $1 where id = $2', [
+      TERMS_UPDATED,
+      result.businessId,
+    ])
     const session = await createSession(result.userId)
     setSessionCookie(res, session.token, session.expires)
     res.status(201).json({ ok: true })

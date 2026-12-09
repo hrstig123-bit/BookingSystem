@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import { WokrTermsDocs } from '../legal/WokrTerms'
 import { ApiError, api } from '../lib/api'
 import { useSession } from '../store/WorkspaceProvider'
 
@@ -101,6 +102,7 @@ function LoginForm({ onSignup }: { onSignup?: () => void }) {
 function SignupForm({ codeRequired, onLogin }: { codeRequired: boolean; onLogin: () => void }) {
   const { signup } = useSession()
   const [form, setForm] = useState({ salon: '', name: '', email: '', password: '', code: '' })
+  const [acceptedTerms, setAcceptedTerms] = useState(false)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -115,11 +117,15 @@ function SignupForm({ codeRequired, onLogin }: { codeRequired: boolean; onLogin:
       setError('Adgangskoden skal være mindst 8 tegn.')
       return
     }
+    if (!acceptedTerms) {
+      setError('Sæt flueben ved vilkårene for at oprette kontoen.')
+      return
+    }
 
     setBusy(true)
     setError('')
     try {
-      await signup({ ...form, email: form.email.trim() })
+      await signup({ ...form, email: form.email.trim(), acceptedTerms })
     } catch (caught) {
       setError(errorText(caught, 'Kunne ikke oprette kontoen. Prøv igen.'))
       setBusy(false)
@@ -170,6 +176,18 @@ function SignupForm({ codeRequired, onLogin }: { codeRequired: boolean; onLogin:
           </span>
         </label>
       ) : null}
+      <label className="login__consent">
+        <input
+          type="checkbox"
+          checked={acceptedTerms}
+          onChange={(event) => setAcceptedTerms(event.target.checked)}
+        />
+        <span>Jeg accepterer Wokrs vilkår, privatlivspolitik og databehandleraftale.</span>
+      </label>
+      <details className="login__terms">
+        <summary>Læs vilkårene</summary>
+        <WokrTermsDocs />
+      </details>
       {error ? <p className="conflict-note">{error}</p> : null}
       <button type="submit" className="primary-button login__submit" disabled={busy}>
         {busy ? 'Opretter…' : 'Opret konto'}

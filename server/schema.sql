@@ -136,3 +136,7 @@ alter table businesses add column if not exists onboarded_at timestamptz;
 
 -- Hvornår kunden satte flueben ved privatlivspolitikken på bookingsiden.
 alter table appointments add column if not exists privacy_accepted_at timestamptz;
+
+-- Hvornår ejeren accepterede Wokrs vilkår ved tilmelding, og hvilken version.
+alter table businesses add column if not exists terms_accepted_at timestamptz;
+alter table businesses add column if not exists terms_version text;

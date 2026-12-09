@@ -26,7 +26,14 @@ import type {
 
 export type NewCustomer = Pick<Customer, 'name' | 'phone' | 'email' | 'notes'>
 export type NewAppointment = Omit<Appointment, 'id' | 'status'>
-export type SignupInput = { salon: string; name: string; email: string; password: string; code: string }
+export type SignupInput = {
+  salon: string
+  name: string
+  email: string
+  password: string
+  code: string
+  acceptedTerms: boolean
+}
 
 type WorkspaceContextValue = {
   data: WorkspaceData

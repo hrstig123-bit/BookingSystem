@@ -925,6 +925,40 @@ p.muted {
   text-align: center;
 }
 
+.login__consent {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 13px;
+  line-height: 1.45;
+  cursor: pointer;
+}
+
+.login__consent input {
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+  flex-shrink: 0;
+  accent-color: var(--ink);
+}
+
+.login__terms {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.login__terms summary {
+  color: var(--ink);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.login__terms .legal-docs {
+  max-height: 260px;
+  overflow: auto;
+  margin-top: 8px;
+}
+
 .login__hint {
   font-size: 13px;
   color: var(--muted);
