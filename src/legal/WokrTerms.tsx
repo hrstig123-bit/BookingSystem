@@ -11,10 +11,10 @@ import type { ReactNode } from 'react'
 export const WOKR_OWNER = {
   name: 'Wokr',
   cvr: '',
-  email: '',
+  email: 'contact@motivelab.dk',
 }
 
-export const TERMS_UPDATED = '8. december 2026'
+export const TERMS_UPDATED = '9. december 2026'
 
 const contactLine = [
   WOKR_OWNER.name,
@@ -74,7 +74,8 @@ export function WokrTermsDocs() {
       <Doc title="Wokrs privatlivspolitik for virksomheder">
         <p>
           Her beskriver vi, hvordan Wokr behandler oplysninger om dig som bruger af Wokr – fx
-          virksomhedens ejer og medarbejdere. Wokr er dataansvarlig for disse oplysninger.
+          virksomhedens ejer og medarbejdere. Wokr er dataansvarlig for disse oplysninger. Kontakt:{' '}
+          <a href={`mailto:${WOKR_OWNER.email}`}>{WOKR_OWNER.email}</a>.
         </p>
         <h3>Hvad vi gemmer</h3>
         <p>
@@ -98,7 +99,9 @@ export function WokrTermsDocs() {
         <h3>Dine rettigheder</h3>
         <p>
           Du kan få indsigt i, rette eller slette dine oplysninger og gøre indsigelse mod
-          behandlingen. Du kan klage til Datatilsynet på{' '}
+          behandlingen. Skriv til os på{' '}
+          <a href={`mailto:${WOKR_OWNER.email}`}>{WOKR_OWNER.email}</a>. Du kan klage til
+          Datatilsynet på{' '}
           <a href="https://www.datatilsynet.dk" target="_blank" rel="noreferrer">
             datatilsynet.dk
           </a>

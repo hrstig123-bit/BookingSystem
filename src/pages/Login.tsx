@@ -162,6 +162,12 @@ function SignupForm({ codeRequired, onLogin }: { codeRequired: boolean; onLogin:
             autoCapitalize="characters"
             required
           />
+          <span className="muted">
+            Har du ingen nøgle?{' '}
+            <a href="https://www.motivelab.dk/contact?topic=wokr" target="_blank" rel="noreferrer">
+              Få en gratis
+            </a>
+          </span>
         </label>
       ) : null}
       {error ? <p className="conflict-note">{error}</p> : null}

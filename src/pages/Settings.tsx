@@ -4,7 +4,7 @@ import { formatOpeningHours } from '../lib/hours'
 import { useWorkspace } from '../store/WorkspaceProvider'
 import { BookingLinkPanel } from '../components/BookingLink'
 import { ApiError } from '../lib/api'
-import { WokrTermsDocs } from '../legal/WokrTerms'
+import { WokrTermsDocs, WOKR_OWNER } from '../legal/WokrTerms'
 import type { OpeningHours, Service, StaffMember } from '../types'
 
 export function SettingsPage() {
@@ -149,7 +149,10 @@ function CustomerKeySection() {
           </dd>
         </div>
       </dl>
-      <p className="edit-form muted">Brug nøglen, hvis du kontakter os, så vi ved, hvem du er.</p>
+      <p className="edit-form muted">
+        Brug nøglen, hvis du kontakter os på{' '}
+        <a href={`mailto:${WOKR_OWNER.email}`}>{WOKR_OWNER.email}</a>, så vi ved, hvem du er.
+      </p>
     </section>
   )
 }
