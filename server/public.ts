@@ -7,6 +7,7 @@ import { computeSlots, type BusyBlock } from '../src/booking/slots.ts'
 import type { BookingBusiness, BookingConfirmation, BookingSlot } from '../src/booking/types.ts'
 import { tidyName } from '../src/lib/names.ts'
 import { getDb, type Db } from './db.ts'
+import { notifyConnect } from './notifyConnect.ts'
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/
@@ -335,6 +336,20 @@ publicRouter.post('/businesses/:slug/bookings', async (req, res) => {
                (select privacy_accepted_at from customers where id = $3))`,
       [id, found.id, customerId, serviceId, firstName(employee.name), date, time, notes || 'Booket online.'],
     )
+
+    void notifyConnect({
+      id,
+      date,
+      time,
+      status: 'confirmed',
+      customerName: fullName,
+      customerEmail: email,
+      customerPhone: phone,
+      serviceName: service.name,
+      staffName: firstName(employee.name),
+      notes: notes || 'Booket online.',
+      event: 'created',
+    })
 
     const confirmation: BookingConfirmation = {
       id,

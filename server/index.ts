@@ -18,6 +18,8 @@ import {
 import { getDb } from './db.ts'
 import { adminRouter, attachKey, backfillKeys, claimKey, generateKey, normalizeKey, releaseKey } from './keys.ts'
 import { publicRouter } from './public.ts'
+import { connectRouter } from './connect.ts'
+import { notifyConnect } from './notifyConnect.ts'
 import { SalonError, createSalon } from './salons.ts'
 import { loadWorkspace } from './workspace.ts'
 import { TERMS_UPDATED } from '../src/legal/terms.ts'
@@ -340,21 +342,45 @@ api.post('/appointments', async (req, res) => {
   }
 
   const id = newId(body.id)
+  const serviceId = matching(body.serviceId, ID, 'ydelse')
+  const staffName = text(body.staffName, 'medarbejder', 120)
+  const date = matching(body.date, DATE, 'dato')
+  const time = matching(body.time, TIME, 'tidspunkt')
+  const notes = body.notes ? text(body.notes, 'note', 2000) : null
   await db.query(
     `insert into appointments (id, business_id, customer_id, service_id, staff_name, date, time, status, notes)
      values ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-    [
-      id,
-      businessOf(req),
-      customerId,
-      matching(body.serviceId, ID, 'ydelse'),
-      text(body.staffName, 'medarbejder', 120),
-      matching(body.date, DATE, 'dato'),
-      matching(body.time, TIME, 'tidspunkt'),
-      status,
-      body.notes ? text(body.notes, 'note', 2000) : null,
-    ],
+    [id, businessOf(req), customerId, serviceId, staffName, date, time, status, notes],
   )
+
+  void (async () => {
+    try {
+      const [detail] = await db.query<Record<string, any>>(
+        `select c.name as customer_name, c.email as customer_email, c.phone as customer_phone,
+                s.name as service_name
+           from customers c
+           left join services s on s.id = $2 and s.business_id = c.business_id
+          where c.id = $1`,
+        [customerId, serviceId],
+      )
+      await notifyConnect({
+        id,
+        date,
+        time,
+        status,
+        customerName: detail?.customer_name ? String(detail.customer_name) : undefined,
+        customerEmail: detail?.customer_email ? String(detail.customer_email) : undefined,
+        customerPhone: detail?.customer_phone ? String(detail.customer_phone) : undefined,
+        serviceName: detail?.service_name ? String(detail.service_name) : undefined,
+        staffName,
+        notes,
+        event: 'created',
+      })
+    } catch (error) {
+      console.error('[notifyConnect]', error)
+    }
+  })()
+
   res.status(201).json({ id })
 })
 
@@ -505,6 +531,38 @@ api.patch('/appointments/:id', async (req, res) => {
       where id = $1 and business_id = $2`,
     [req.params.id, businessOf(req), next.date, next.time, next.service_id, next.staff_name, next.status, next.notes],
   )
+
+  const appointmentId = String(req.params.id)
+  const businessId = businessOf(req)
+  void (async () => {
+    try {
+      const [detail] = await db.query<Record<string, any>>(
+        `select c.name as customer_name, c.email as customer_email, c.phone as customer_phone,
+                s.name as service_name
+           from appointments a
+           left join customers c on c.id = a.customer_id
+           left join services s on s.id = a.service_id
+          where a.id = $1 and a.business_id = $2`,
+        [appointmentId, businessId],
+      )
+      await notifyConnect({
+        id: appointmentId,
+        date: String(next.date),
+        time: String(next.time),
+        status: next.status,
+        customerName: detail?.customer_name ? String(detail.customer_name) : undefined,
+        customerEmail: detail?.customer_email ? String(detail.customer_email) : undefined,
+        customerPhone: detail?.customer_phone ? String(detail.customer_phone) : undefined,
+        serviceName: detail?.service_name ? String(detail.service_name) : undefined,
+        staffName: String(next.staff_name ?? ''),
+        notes: next.notes == null ? null : String(next.notes),
+        event: 'updated',
+      })
+    } catch (error) {
+      console.error('[notifyConnect]', error)
+    }
+  })()
+
   res.json({ ok: true })
 })
 
@@ -594,6 +652,7 @@ api.post('/conversations/:id/messages', async (req, res) => {
 
 app.use('/api/public', publicRouter)
 app.use('/api/admin', adminRouter)
+app.use('/api/connect', connectRouter)
 app.use('/api', api)
 
 app.use('/api', (_req, res) => {
