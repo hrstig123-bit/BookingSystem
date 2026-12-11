@@ -15,6 +15,11 @@ export type ConnectAppointmentNotify = {
 }
 
 export async function notifyConnect(appointment: ConnectAppointmentNotify): Promise<void> {
+  // Off by default: Wokr is a MOTIVE product for other businesses.
+  // Connect runs MOTIVE the company — not each salon's appointment stream.
+  // Opt in later with WOKR_NOTIFY_CONNECT=1 for support/ops experiments only.
+  if ((process.env.WOKR_NOTIFY_CONNECT ?? '').trim() !== '1') return
+
   const url = (process.env.CONNECT_OPS_URL ?? '').trim()
   if (!url) return
 
